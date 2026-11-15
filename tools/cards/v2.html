@@ -182,7 +182,7 @@ function build(A){
   document.querySelectorAll('.big').forEach(b=>{const n=b.querySelector('.n');let f=260;while(b.scrollWidth>b.clientWidth+1&&f>90){f-=10;n.style.fontSize=f+'px'}});
   const secs=[...document.querySelectorAll('section')];
   const over=secs.map((s,i)=>{if(s.classList.contains('cover'))return 0;const n=s.querySelector('.in');return n.scrollHeight>n.clientHeight+2||n.scrollWidth>n.clientWidth+2?i+1:0}).filter(Boolean);
-  const alts=secs.map(s=>{const k=s.cloneNode(true);k.querySelectorAll('.top,.foot').forEach(x=>x.remove());return k.innerText.replace(/\s+/g,' ').trim()});
+  const alts=secs.map(s=>s.querySelector('.in').innerText.replace(/\s+/g,' ').trim());
   return {n:N,over,alts};
 }
 </script></body></html>
