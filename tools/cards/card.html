@@ -1,0 +1,93 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#ddd;font-family:Pretendard,sans-serif;word-break:keep-all;overflow-wrap:break-word}
+.c{width:1080px;height:1350px;background:#fff;position:relative;overflow:hidden;color:#1E2A4A;margin-bottom:20px}
+.top{position:absolute;top:48px;left:88px;right:88px;display:flex;justify-content:space-between;font-size:28px;font-weight:700;color:#6B7895}
+.top b{background:#1E2A4A;color:#FFD84D;padding:6px 18px;border-radius:10px}
+.foot{position:absolute;bottom:52px;left:88px;right:88px;display:flex;justify-content:space-between;font-size:28px;font-weight:800;color:#9AA3B8}
+.box{position:absolute;top:150px;left:88px;right:88px;bottom:120px;overflow:hidden}
+h2{font-size:64px;font-weight:900;line-height:1.22;margin:10px 0 30px}
+h2 em{font-style:normal;background:linear-gradient(transparent 60%,#FFD84D 60%)}
+h2 small{display:block;font-size:30px;color:#6B7895;font-weight:700;margin-bottom:8px}
+.p{font-size:34px;line-height:1.55;color:#3A4560;font-weight:500;margin-bottom:24px}
+.row{display:flex;gap:28px;align-items:flex-start;background:#F3F5FA;border-radius:28px;padding:28px 34px;margin-bottom:18px}
+.n{flex:none;min-width:70px;font-size:52px;font-weight:900;color:#2F6BFF;line-height:1.05}
+.t{font-size:32px;line-height:1.5;font-weight:600;color:#1E2A4A}
+.tip{border:4px dashed #FFD84D;background:#FFFBEA;border-radius:28px;padding:28px 34px;font-size:32px;line-height:1.5;font-weight:700;margin-bottom:18px}
+.tip b{display:inline-block;background:#FFD84D;border-radius:8px;padding:2px 14px;margin-right:12px;font-size:26px}
+pre{font-family:Pretendard,monospace;white-space:pre-wrap;background:#F3F5FA;border-radius:28px;padding:30px 34px;font-size:30px;line-height:1.6;margin-bottom:18px}
+.tb{width:100%;border-collapse:separate;border-spacing:0;font-size:34px;margin-bottom:18px;border-radius:28px;overflow:hidden;background:#F3F5FA}
+.tb th{background:#1E2A4A;color:#FFD84D;font-weight:800;padding:20px 26px;text-align:left}
+.tb td{padding:18px 26px;border-top:2px solid #fff;font-weight:600}
+.tb td:first-child{font-weight:800}
+.cover{background:#1E2A4A;color:#fff}
+.cover .top{color:#9AA8CC}.cover .top b{background:#FFD84D;color:#1E2A4A}
+.cover .foot{color:#8592B5}
+.cover h1{position:absolute;left:88px;right:88px;top:330px;font-size:96px;font-weight:900;line-height:1.18}
+.cover h1 span{color:#FFD84D}
+.cover .sub{position:absolute;left:88px;right:88px;top:var(--subtop);font-size:40px;color:#C9D3EE;font-weight:600;line-height:1.45}
+.cover .pts{position:absolute;left:88px;right:88px;bottom:150px}
+.cover .pts div{display:flex;gap:22px;align-items:flex-start;font-size:32px;font-weight:700;color:#fff;margin-top:20px;line-height:1.4}
+.cover .pts i{font-style:normal;color:#FFD84D;font-weight:900;min-width:48px}
+.end{background:#1E2A4A;color:#fff}.end .top{color:#9AA8CC}.end .top b{background:#FFD84D;color:#1E2A4A}.end .foot{color:#8592B5}
+.end h2{color:#fff;margin-top:260px}.end h2 em{background:none;color:#FFD84D}
+.end .p{color:#C9D3EE}
+</style></head><body>
+<script>
+// window.ART = { title, sub, cat, points, body } 를 받아 카드를 만든다. 넘치면 다음 장으로.
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function build(A){
+  document.body.innerHTML='';
+  const cards=[];
+  const mk=(cls)=>{const s=document.createElement('section');s.className='c '+(cls||'');s.innerHTML='<div class="top"><b>육아맨</b><span>'+esc(A.cat)+'</span></div><div class="box"></div><div class="foot"><span>육아맨.com</span><span class="no"></span></div>';document.body.appendChild(s);cards.push(s);return s.querySelector('.box')};
+  // 표지
+  const cv=mk('cover'); cv.parentNode.removeChild(cv);
+  const c0=cards[0];
+  const t=A.title.split(/,\s*/);
+  c0.insertAdjacentHTML('beforeend','<h1>'+(t.length>1?esc(t[0])+',<br><span>'+esc(t.slice(1).join(', '))+'</span>':'<span>'+esc(A.title)+'</span>')+'</h1><div class="sub">'+esc(A.sub||'')+'</div>'
+    +(A.points&&A.points.length?'<div class="pts">'+A.points.map((p,i)=>'<div><i>'+String(i+1).padStart(2,'0')+'</i><span>'+esc(p)+'</span></div>').join('')+'</div>':''));
+  const h1=c0.querySelector('h1'); c0.querySelector('.sub').style.top=(330+h1.offsetHeight+36)+'px';
+  // 묶음: h 마다 새 장
+  const groups=[]; let g=null;
+  (A.body||[]).forEach(b=>{ if(b.h){g={h:b.h,items:[]};groups.push(g);} else { if(!g){g={h:null,items:[]};groups.push(g);} g.items.push(b);} });
+  let prevBox=null;
+  groups.forEach(G=>{
+    let box=null, n=0, cont=false;
+    const head=()=>'<h2>'+(G.h?'<em>'+esc(G.h)+'</em>':'')+(cont?' <span style="font-size:34px;color:#9AA3B8">이어서</span>':'')+'</h2>';
+    const fresh=()=>{box=mk('');box.innerHTML=G.h||cont?head():'';};
+    // 앞 장이 절반 넘게 비었으면 새 장을 열지 않고 그 아래에 잇는다
+    const used=b=>{const l=b.lastElementChild;return l?l.offsetTop+l.offsetHeight:0};
+    if(prevBox && used(prevBox)<prevBox.clientHeight*0.5){ box=prevBox; if(G.h) box.insertAdjacentHTML('beforeend','<div style="height:30px"></div>'+head()); }
+    else fresh();
+    const pieces=[];
+    G.items.forEach(b=>{
+      if(b.p) pieces.push('<div class="p">'+esc(b.p)+'</div>');
+      else if(b.ul||b.ol) (b.ul||b.ol).forEach(x=>pieces.push('ROW'+esc(x)));
+      else if(b.tip) pieces.push('<div class="tip"><b>TIP</b>'+esc(b.tip)+'</div>');
+      else if(b.tpl && /\|/.test(b.tpl)) pieces.push('<table class="tb">'+b.tpl.split('\n').map((l,i)=>'<tr>'+l.split('|').map(x=>(i?'<td>':'<th>')+esc(x.trim())+(i?'</td>':'</th>')).join('')+'</tr>').join('')+'</table>');
+      else if(b.tpl) pieces.push('<pre>'+esc(b.tpl)+'</pre>');
+    });
+    pieces.forEach(pc=>{
+      const html=pc.startsWith('ROW')?'<div class="row"><div class="n">'+String(n+1).padStart(2,'0')+'</div><div class="t">'+pc.slice(3)+'</div></div>':pc;
+      box.insertAdjacentHTML('beforeend',html);
+      if(box.scrollHeight>box.clientHeight+1 && box.children.length>1){
+        box.lastElementChild.remove();
+        const orphan=box.lastElementChild&&box.lastElementChild.tagName==='H2';
+        if(orphan){ box.lastElementChild.remove(); if(box.lastElementChild&&!box.lastElementChild.className&&box.lastElementChild.tagName==='DIV') box.lastElementChild.remove(); cont=false; } else cont=true;
+        fresh(); box.insertAdjacentHTML('beforeend',html);
+      }
+      if(pc.startsWith('ROW')) n++;
+    });
+    if(!pieces.length && !G.h && box!==prevBox){ cards.pop().remove(); }
+    prevBox=box;
+  });
+  // 마지막 장
+  const e=mk('end'); e.innerHTML='<h2>더 자세한 내용과<br><em>근거 · 출처</em>는</h2><div class="p">이 글 아래 \'글로 자세히 보기\'에서 확인</div>';
+  const N=cards.length; cards.forEach((c,i)=>c.querySelector('.no').textContent=(i+1)+' / '+N);
+  const over=cards.filter(c=>{const b=c.querySelector('.box');return b&&b.scrollHeight>b.clientHeight+1}).length;
+  const alts=cards.map(c=>{const k=c.cloneNode(true);k.querySelectorAll('.top,.foot').forEach(x=>x.remove());return k.innerText.replace(/\s+/g,' ').trim()});
+  return {n:N, over, alts};
+}
+</script></body></html>

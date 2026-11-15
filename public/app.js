@@ -13,6 +13,8 @@
   'use strict';
   const CFG = window.YK_CONFIG || {};
   const GD = window.YK_GUIDES || { cats: [], items: [] };
+  // 카드뉴스(11-15): tools/cards/build_cards.cjs가 만든 card-data.js를 글에 붙인다(손으로 만든 cards가 있는 글은 그대로)
+  (function () { const C = window.YK_CARDS || {}; GD.items.forEach(g => { if (!g.cards && C[g.id]) { g.cards = C[g.id].n; g.cardAlt = C[g.id].alt; } }); })();
   const K = window.YK_CALC;
   // 질문게시판의 질문 주제(2026-11-12 운영 방향 1단계: 커뮤니티 → 질문게시판, 가입한 아빠끼리 묻고 답한다). server/app.js CATS와 같게
   const CATS = [
