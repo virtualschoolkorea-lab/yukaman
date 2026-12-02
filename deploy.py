@@ -44,6 +44,7 @@ MIGRATIONS = [
     "INSERT INTO posts_fts(posts_fts) VALUES ('rebuild')",  # 기존 글을 색인에 채운다(몇 번 돌려도 그대로)
     'ALTER TABLE posts ADD COLUMN views INTEGER NOT NULL DEFAULT 0',   # 2026-11-13 조회수(홈 '많이 본 질문'). 누가 봤는지는 저장하지 않는다
     'CREATE INDEX IF NOT EXISTS posts_views ON posts (deleted, views)',
+    'ALTER TABLE posts ADD COLUMN course TEXT',             # 2026-12-02 코스 지도판(cat = 'course'의 장소 · 지도 링크 JSON). 즐겨찾기 표 favs는 schema.sql
 ]
 SEEDS = [os.path.join('seed', 'official.sql'), os.path.join('seed', 'official-update.sql')]
 ID_KEY_FILE = 'yukaman-vsk-id-hash-key.txt'      # 회원번호 해시 열쇠. Pages 비밀 값 ID_HASH_KEY와 같은 값(옛 앱의 열쇠와 다른 파일)

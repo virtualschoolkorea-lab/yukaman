@@ -1054,3 +1054,84 @@ a.btn { text-align: center; }
 .deckarr[hidden] { display: none; }
 @media (min-width: 1100px) { .deck { max-width: 520px; } .deckarr { width: 48px; height: 48px; font-size: 32px; } .deckarr.prev { left: -64px; } .deckarr.next { right: -64px; } }
 [data-theme=dark] .deckdots button.on { background: #fff; }
+
+/* 코스 지도판(12-02, config.js COURSE_MAP): 약속 세 줄 · 코스 카드와 장소 이음 · 즐겨찾기 · 코스 자세히 · 시도 칸 지도 · 코스 올리기 · 아빠단 상자. 기본판 디자인 그대로 */
+.promise { display: flex; flex-direction: column; gap: 3px; margin: 0 0 16px; padding: 12px 14px; border-radius: 14px; background: var(--but-l); text-align: left; font-size: 13.5px; font-weight: 700; color: #5C4300; line-height: 1.5; }
+.promise b { font-size: 14px; font-weight: 900; color: var(--ink); }
+.cform .promise { margin: 16px 0 0; }
+.phead a.edit { display: inline-flex; align-items: center; }
+.cnote { margin: 10px 2px 0; font-size: 13px; font-weight: 600; color: var(--sub); line-height: 1.5; }
+.ccard h3 { margin-top: 0; }
+.cmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.ccard .cmeta { margin-top: 7px; }
+.cm-place { margin-right: 2px; font-size: 13px; font-weight: 800; color: var(--pri-d); }
+.cm-chip { padding: 3px 7px; border-radius: 8px; background: var(--gy-l); color: var(--gy); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.stops { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 10px; }
+.stops .sn { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 10px 3px 3px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stops .sn i { flex: none; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: var(--ink); color: var(--bg); font-style: normal; font-size: 11px; font-weight: 800; }
+.stops .ar { font-size: 12px; font-weight: 800; color: var(--mute); }
+.cacts { display: flex; gap: 8px; margin-top: 12px; }
+.favbtn { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 15px; border: 1.5px solid var(--line-s); border-radius: 999px; background: var(--card); color: var(--ink); font-size: 14px; font-weight: 800; }
+.favbtn span { font-size: 17px; line-height: 1; color: #B98900; }
+.favbtn b { font-weight: 800; color: var(--sub); }
+.favbtn.on { background: var(--but-l); border-color: var(--but); }
+.post.course h1 { margin-top: 12px; }
+.ctl { position: relative; list-style: none; margin: 20px 0 0; padding: 0; }
+.ctl:before { content: ""; position: absolute; left: 13px; top: 16px; bottom: 16px; width: 2px; background: var(--line-s); }
+.ctl li { position: relative; display: flex; gap: 12px; }
+.ctl li + li { margin-top: 16px; }
+.ctl .dot, .stopbox .dot { flex: none; position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 900; }
+.ctl .st { flex: 1; min-width: 0; padding-top: 3px; }
+.ctl .st b { display: block; font-size: 16px; font-weight: 800; letter-spacing: -.02em; line-height: 1.35; overflow-wrap: anywhere; }
+.ctl .st p { margin: 3px 0 0; font-size: 13.5px; font-weight: 600; color: var(--sub); line-height: 1.5; overflow-wrap: anywhere; }
+.mapbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.mk { display: inline-flex; align-items: center; min-height: 38px; padding: 0 12px; border-radius: 10px; font-size: 13px; font-weight: 800; }
+.mk.kakao { background: #FEE500; color: #191600; }
+.mk.naver { background: #028A3F; color: #fff; }     /* 네이버 초록을 조금 짙게: 흰 글자 대비 4.5:1 이상 */
+/* 시도 칸 지도: 카카오 지도 열쇠가 생기기 전까지. 칸 자리는 app.js MAP_GRID */
+.kmap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 58px; gap: 6px; margin-top: 14px; padding: 12px; border-radius: var(--r); background: var(--pri-l); }
+.kt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 0; padding: 4px; border: 1.5px solid transparent; border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+.kt b { font-size: 14px; font-weight: 800; letter-spacing: -.03em; white-space: nowrap; }
+.kt i { font-style: normal; font-size: 12px; font-weight: 800; color: var(--pri-d); }
+.kt.zero { background: transparent; box-shadow: none; border-color: rgba(31,86,184,.18); color: var(--sub); }
+.kt.zero i { color: var(--mute); }
+.kt.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.kt.on i { color: var(--but); }
+/* 코스 올리기 */
+.lbl small.opt { margin-left: 4px; font-size: 12.5px; font-weight: 700; color: var(--mute); }
+.crow2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.crow2 .agesel { margin: 0; }
+.cpick .chip { font-size: 13.5px; }
+.stopbox { margin-top: 10px; padding: 12px; border: 1.5px solid transparent; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); }
+.stopbox:first-child { margin-top: 0; }
+.stopbox.bad { border-color: #DC2626; }
+.stopbox .sh { display: flex; align-items: center; gap: 8px; }
+.stopbox .sname { flex: 1; min-width: 0; }
+.stopbox .sdel { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--gy-l); color: var(--sub); font-size: 14px; font-weight: 800; }
+.stopbox .slink, .stopbox .stip { margin-top: 8px; font-size: 15px; }
+.stopbox .shint { display: block; margin: 5px 2px 0; font-size: 12.5px; font-weight: 700; color: var(--mute); }
+.shint .ok { color: var(--g); }
+.shint .bad, .cerr { color: #DC2626; }
+.stopbox .sstay { margin-top: 8px; gap: 6px; }
+.stopbox .sstay .chip { padding: 6px 10px; font-size: 13px; }
+.cerr { margin-top: 8px; font-size: 13px; font-weight: 700; }
+.btn.addstop { margin-top: 10px; border-style: dashed; }
+/* 가이드 안 아빠단 상자 */
+.dadbox { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 14px; border-radius: 18px; background: var(--but-l); }
+.dadbox .ge { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--card); font-size: 24px; }
+.dadbox .tx { flex: 1; min-width: 0; }
+.dadbox small { display: block; font-size: 12.5px; font-weight: 700; color: var(--sub); }
+.dadbox b { display: block; font-size: 16px; font-weight: 900; letter-spacing: -.02em; }
+.dadbox .go { flex: none; font-size: 18px; font-weight: 800; color: var(--pri-d); }
+/* MY 칸 넷 */
+.seg.cmseg button { min-width: 0; padding: 9px 2px; font-size: 13.5px; white-space: nowrap; }
+.seg.cmseg button small { font-size: 11.5px; font-weight: 800; color: var(--mute); }
+#meList { margin-top: 12px; }
+#meList .glist { margin-top: 0; }
+[data-theme=dark] .promise { color: #FDE68A; }
+[data-theme=dark] .favbtn span { color: #FFD66B; }
+[data-theme=dark] .kt.zero { border-color: #2C3546; }
+[data-theme=dark] .kt.on i { color: #1F56B8; }
+[data-theme=dark] .stopbox.bad { border-color: #FCA5A5; }
+[data-theme=dark] .shint .bad, [data-theme=dark] .cerr { color: #FCA5A5; }
+[data-theme=dark] .shint .ok { color: #86EFAC; }

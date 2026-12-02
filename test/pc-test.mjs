@@ -48,7 +48,7 @@ await open('');
 // 로그인한 아빠 + 아이 날짜(이 기기 localStorage에만)
 await q(`(() => {
   const S = window.YK_SAMPLE, at = h => new Date(Date.now() - (h || 0) * 3600e3).toISOString(), T = 'testtoken-pc-layout-0001';
-  localStorage.setItem('yk.local', JSON.stringify({ v: 4, seq: { user: 200, post: 100, comment: 100 }, invites: [],
+  localStorage.setItem('yk.local', JSON.stringify({ v: 5, seq: { user: 200, post: 100, comment: 100 }, invites: [], favs: [],
     users: S.users.map(u => ({ id: u.id, nick: u.nick + '/청주/25', created: at(u.h), token: null, verified: true })).concat([{ id: 101, nick: '시험아빠/청주/26', created: at(288), token: T, verified: true }]),
     posts: S.posts.map(p => ({ id: p.id, user_id: p.user_id, cat: p.cat, age: p.age || '', title: p.title, body: p.body, created: at(p.h), deleted: null })),
     comments: S.comments.map(c => ({ id: c.id, post_id: c.post_id, user_id: c.user_id, body: c.body, created: at(c.h), deleted: null })) }));

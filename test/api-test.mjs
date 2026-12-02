@@ -457,10 +457,13 @@ backdate(rids[R1], 7);
 const r2before = (await pts(R2))[0];
 await call('DELETE', `/comments/${rc1}`, R2);
 assert.deepStrictEqual((await pts(R2))[0], r2before, '같은 글에 댓글이 남아 있으면 그대로'); n++;
-await call('DELETE', `/posts/${rp2}`, R1);
+// 남의 답이 달린 글은 글쓴이가 못 지우고 관리자만 지운다(11-13 운영자 "추천대로")
+r = await call('DELETE', `/posts/${rp2}`, R1);
+ok(r.status === 409 && r.data.error === 'has_answers', '남의 답이 달린 글은 글쓴이가 못 지움');
+await call('DELETE', `/posts/${rp2}`, ADMIN);
 ok((await pts(R1))[1] === 0, '지운 글과 거기 달린 댓글 점수 빠지고, 내려가면 계급도');
 assert.deepStrictEqual((await pts(R2))[0], r2before - 2, '지운 글에 단 댓글 점수도 빠짐'); n++;
-for (const id of rpFill) await call('DELETE', `/posts/${id}`, R1);
+for (const id of rpFill) await call('DELETE', `/posts/${id}`, ADMIN);
 // 남의 글 댓글은 하루 5개 글까지 점수
 const R6 = rnd();
 r = await call('POST', '/join', R6, { terms: true, nick: N('계급여' + stamp) });

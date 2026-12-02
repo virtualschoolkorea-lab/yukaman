@@ -44,22 +44,37 @@
 //  GET·POST /api/kakao/unlink?user_id=…        카카오 연결 해제 웹훅(사용자가 카카오 쪽에서 끊었을 때 카카오가 부른다. 머리글 Authorization: KakaoAK <대표 어드민 키>). 탈퇴와 같게 지운다
 //  POST   /api/count                           누른 수 세기 { e: 'cta' | 'out', k: 무엇을 }. 날짜별 숫자만 남긴다(누가 눌렀는지 없음)
 //  GET    /api/health                          살아 있나 + 회원번호 해시 열쇠 확인값 idk(열쇠가 없으면 '', 열쇠 자체는 드러나지 않는다)
+// 코스 지도판(2026-12-02 운영자 "이렇게 한번 로컬에서 만들어봐"): 코스는 posts의 cat = 'course' 글 + course 칸(JSON). 읽기도 쓰기도 가입한 아빠만(질문게시판과 같다). 사진 · 앞날 날짜 없음
+//  GET    /api/courses?sido=&age=&tag=&q=&before=&limit=&sort=  코스 목록(최신순). sort=fav면 즐겨찾기 많은 순(1번 이상 받은 것만, next 없음)
+//  GET    /api/courses/regions                 시도마다 코스 수(지도 칸)
+//  POST   /api/courses {title, body, sido, area, age, when, tags, stops:[{name, link, stay, tip}]}  코스 올리기(장소 2~5곳, 지도 링크는 카카오맵 · 네이버지도만, 개인정보가 보이면 private 400, 하루 5개)
+//  GET    /api/posts/<id>                      코스도 이것으로 읽는다(course · favs · faved가 붙는다). 지우기 · 댓글 · 신고 · 차단도 질문과 같은 주소
+//  POST   /api/favs {kind, ref, on}            즐겨찾기 켜고 끄기. kind = course(코스 번호) · guide(가이드 글 id) · dad(아빠단 id). 목록은 /api/me의 favs
 // 저장하는 개인정보: 닉네임 · 기기 토큰 해시 · 복구 코드 해시 · 쓴 글·댓글 · 대기 중인 신청 답변(결정 뒤 지움) · 누가 초대했는지 · 마지막 접속 시각.
 //   약관 동의 시각 · 차단한 회원 목록도 둔다. 횟수 제한용 기기 주소(IP)는 해시 16자로 짧게(가입·코드·복구 시도에만, 이틀 안에 지움). 지운 글·댓글은 내용을 비우고 시각만 남긴다. 탈퇴하면 계정 줄을 지운다.
 
 import { findBadWord } from './badwords.js';
+import { findPrivate, mapLink } from './private.js';
 
 // public/app.js CATS와 같게. 질문게시판의 질문 주제(2026-11-12 운영 방향 1단계): 육아휴직 / 돈·지원 / 아기 돌보기 / 용품 / 놀이·나들이 / 아빠 마음 / 기타.
 // 그 전 분류(question · tip · vent, 11-05)로 이미 올라간 글은 그대로 읽히고, 새 글에만 이 목록을 쓴다
 const CATS = ['leave', 'money', 'care', 'gear', 'play', 'mind', 'etc'];
 const AGES = ['expect', 'baby', 'kid', 'low', 'high', 'teen'];   // 아이 나이 칸(public/app.js AGES와 같게). 글에 붙이면 또래 아빠들 글로 거른다(11-04 UI 3안 '아이 나이 길')
 const STAGES = ['raising', 'expecting'];
+// 코스(12-02). public/app.js SIDOS · C_TAGS · C_STAYS · C_WHEN과 같게
+const SIDOS = ['seoul', 'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong', 'gyeonggi', 'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam', 'jeju'];
+const C_TAGS = ['indoor', 'outdoor', 'rain', 'free', 'stroller', 'food', 'water', 'animal', 'learn', 'nature'];
+const C_STAYS = [30, 60, 90, 120, 180, 240];          // 머문 시간(분). 앞날 날짜 대신 순서와 머문 시간만 적는다
+const C_WHEN = ['', 'am', 'pm', 'day'];               // 오전 · 오후 · 하루
+const C_LIM = { title: [2, 40], area: [1, 10], note: [0, 300], stops: [2, 5], name: [1, 30], tip: [0, 80], tags: 4 };
+const FAV_KINDS = ['course', 'guide', 'dad'];
 const LIM = { title: [2, 60], body: [1, 3000], comment: [1, 1000], answer: [20, 500], ask: [5, 300], qa: [2, 1000], list: 20, listMax: 50 };
 const RATE = {                                        // [횟수, 기간 ms]
   join: [20, 600000], post: [10, 3600000], comment: [60, 3600000], nick: [1, 7 * 86400000],   // 닉네임은 7일에 1번(사칭 방어, 검수 16)
   code: [10, 600000], apply: [3, 86400000], invite: [10, 86400000], recover: [10, 600000], report: [10, 86400000], ask: [5, 86400000], identity: [10, 600000], kakao: [30, 600000], naver: [30, 600000], block: [60, 86400000], review: [10, 600000],
   count: [300, 3600000],                              // 누른 수 세기: 한 기기 주소에서 한 시간에 300번까지만 센다
   count1: [1, 86400000],                              // 같은 기기 주소 · 같은 단추는 하루 한 번(11-13)
+  course: [5, 86400000], fav: [200, 86400000],        // 코스는 하루 5개, 즐겨찾기 켜고 끄기는 하루 200번(12-02)
   view: [1, 86400000]                                 // 같은 회원 · 같은 질문의 조회수는 하루 한 번(11-13)
 };
 const INVITE_MAX = 3;                                 // 인증 아빠 한 사람이 만들 수 있는 초대 코드
@@ -72,6 +87,7 @@ const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
 });
 const no = (error, status = 400) => json({ ok: false, error }, status);
 const badWord = word => json({ ok: false, error: 'bad_word', word }, 400);   // 어떤 말이 걸렸는지 알려 줘야 고칠 수 있다
+const privateNo = pv => json({ ok: false, error: 'private', what: pv.kind, word: pv.word }, 400);   // 코스의 개인정보(12-02): 무엇이(what) 어느 글자에서(word) 걸렸는지
 const str = (v, n) => String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, n);
 const len = s => Array.from(s).length;
 const nickKey = s => s.replace(/\s+/g, '').toLowerCase();
@@ -140,6 +156,12 @@ export async function handleApi(request, env) {
       if (m === 'POST') return createPost(request, env);
     }
     if (seg[0] === 'posts' && seg[1] === 'hot' && !seg[2] && m === 'GET') return hotPosts(request, env);
+    if (seg[0] === 'courses' && !seg[1]) {
+      if (m === 'GET') return listCourses(request, env, u.searchParams);
+      if (m === 'POST') return createCourse(request, env);
+    }
+    if (seg[0] === 'courses' && seg[1] === 'regions' && !seg[2] && m === 'GET') return courseRegions(request, env);
+    if (seg[0] === 'favs' && !seg[1] && m === 'POST') return toggleFav(request, env);
     if (seg[0] === 'count' && !seg[1] && m === 'POST') return countHit(request, env);
     if (seg[0] === 'qna' && !seg[1]) {
       if (m === 'GET') return qnaList(env);
@@ -247,10 +269,16 @@ const rankOf = (pts, days) => { let i = 0; while (i + 1 < RANK_AT.length && pts 
 const serviceDays = created => Math.max(0, Math.floor((Date.now() - Date.parse(created)) / 86400000)) || 0;
 // 초대 점수를 주는 후임: 인증됐고, 막히지 않았고, 글이나 댓글이 하나라도 남아 있는 사람. 가입만 하고 아무것도 안 쓴 계정으로 점수를 벌지 못하게 한다
 const INVITE_ACTIVE = "f.verified = 1 AND f.blocked = 0 AND f.role = 'user' AND (EXISTS (SELECT 1 FROM posts p WHERE p.user_id = f.id AND p.deleted IS NULL) OR EXISTS (SELECT 1 FROM comments c WHERE c.user_id = f.id AND c.deleted IS NULL))";
-// 점수는 글·댓글·후임에서 그때그때 센다(칸이 어긋날 일이 없고 지운 것은 저절로 빠진다). 글 3점(하루 2개까지) · 남의 글 댓글 2점(글마다 1번, 하루 5개 글까지) · 내 글에 남이 단 댓글 1점(글마다 사람당 1번) · 후임 10점(10명까지)
-const POINTS = "3 * COALESCE((SELECT SUM(MIN(n, 2)) FROM (SELECT COUNT(*) AS n FROM posts WHERE user_id = u.id AND deleted IS NULL GROUP BY date(created, '+9 hours'))), 0)"
-  + " + 2 * COALESCE((SELECT SUM(MIN(n, 5)) FROM (SELECT COUNT(*) AS n FROM (SELECT MIN(c.created) AS first FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.user_id = u.id AND p.user_id != u.id AND c.deleted IS NULL AND p.deleted IS NULL GROUP BY c.post_id) GROUP BY date(first, '+9 hours'))), 0)"
-  + ' + (SELECT COUNT(*) FROM (SELECT DISTINCT c.post_id, c.user_id FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.user_id = u.id AND c.user_id != u.id AND c.deleted IS NULL AND p.deleted IS NULL))'
+// 점수는 글·댓글·즐겨찾기·후임에서 그때그때 센다(칸이 어긋날 일이 없고 지운 것은 저절로 빠진다). public/app.js local.points와 같은 셈
+//  옛 질문게시판(질문 글, cat != 'course'): 질문 3점(하루 2개까지) · 남의 질문에 답 2점(질문마다 1번, 하루 5개 질문까지) · 내 질문에 남이 단 답 1점(질문마다 사람당 1번). 이미 모은 점수는 그대로 둔다
+//  코스(12-02 운영자 "계급도 … 고민해줘" → 창의 안에서 '다녀왔어요'만 뺌): 코스 3점(하루 1개까지) · 내 코스를 남이 즐겨찾기 2점(사람마다 코스마다 1번) · 남의 코스에 댓글 1점(코스마다 1번, 하루 5개 코스까지)
+//  후임 10점(10명까지)
+const POINTS = "3 * COALESCE((SELECT SUM(MIN(n, 2)) FROM (SELECT COUNT(*) AS n FROM posts WHERE user_id = u.id AND deleted IS NULL AND cat != 'course' GROUP BY date(created, '+9 hours'))), 0)"
+  + " + 2 * COALESCE((SELECT SUM(MIN(n, 5)) FROM (SELECT COUNT(*) AS n FROM (SELECT MIN(c.created) AS first FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.user_id = u.id AND p.user_id != u.id AND p.cat != 'course' AND c.deleted IS NULL AND p.deleted IS NULL GROUP BY c.post_id) GROUP BY date(first, '+9 hours'))), 0)"
+  + " + (SELECT COUNT(*) FROM (SELECT DISTINCT c.post_id, c.user_id FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.user_id = u.id AND p.cat != 'course' AND c.user_id != u.id AND c.deleted IS NULL AND p.deleted IS NULL))"
+  + " + 3 * (SELECT COUNT(DISTINCT date(created, '+9 hours')) FROM posts WHERE user_id = u.id AND deleted IS NULL AND cat = 'course')"
+  + " + 2 * (SELECT COUNT(*) FROM favs f JOIN posts p ON f.kind = 'course' AND f.ref = CAST(p.id AS TEXT) WHERE p.user_id = u.id AND p.cat = 'course' AND p.deleted IS NULL AND f.user_id != u.id)"
+  + " + COALESCE((SELECT SUM(MIN(n, 5)) FROM (SELECT COUNT(*) AS n FROM (SELECT MIN(c.created) AS first FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.user_id = u.id AND p.user_id != u.id AND p.cat = 'course' AND c.deleted IS NULL AND p.deleted IS NULL GROUP BY c.post_id) GROUP BY date(first, '+9 hours'))), 0)"
   + ' + ' + INVITE_PTS + ' * MIN(' + INVITE_PTS_MAX + ', (SELECT COUNT(*) FROM users f WHERE f.invited_by = u.id AND ' + INVITE_ACTIVE + '))';
 async function ranksOf(db, uids) {
   const ids = Array.from(new Set(uids));
@@ -267,8 +295,8 @@ async function listPosts(request, env, sp) {
   const db = env.DB;
   const cat = str(sp.get('cat'), 20), age = str(sp.get('age'), 10), q = str(sp.get('q'), 60), before = +sp.get('before') || 0;
   const limit = Math.min(Math.max(+sp.get('limit') || LIM.list, 1), LIM.listMax);
-  // 자료실 계정 글은 가이드 Q&A·정보에 있으니 커뮤니티 목록·검색에는 아빠들 글만(검수 15)
-  const where = ['p.deleted IS NULL', "u.role != 'official'", 'p.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE user_id = ?)'], args = [a.user.id];
+  // 자료실 계정 글은 가이드 Q&A·정보에 있으니 커뮤니티 목록·검색에는 아빠들 글만(검수 15). 코스(12-02)는 /api/courses에서만
+  const where = ['p.deleted IS NULL', "u.role != 'official'", "p.cat != 'course'", 'p.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE user_id = ?)'], args = [a.user.id];
   if (cat && CATS.includes(cat)) { where.push('p.cat = ?'); args.push(cat); }
   if (age && AGES.includes(age)) { where.push('p.age = ?'); args.push(age); }
   // sort=views: 많이 본 질문(11-13 홈). 한 번이라도 열린 글만, 다음 쪽 없이 limit개만
@@ -311,9 +339,115 @@ async function hotPosts(request, env) {
   const since = new Date(Date.now() - HOT_DAYS * 86400000).toISOString();
   const rs = await env.DB.prepare('SELECT * FROM (SELECT p.id, p.cat, p.age, p.title, substr(p.body, 1, 140) AS preview, p.created, p.comment_count, u.nick, u.id AS uid, ' + BADGE + ', '
     + '(SELECT COUNT(DISTINCT c.user_id) FROM comments c WHERE c.post_id = p.id AND c.deleted IS NULL AND c.user_id != p.user_id AND c.created > ?1) AS heat '
-    + "FROM posts p JOIN users u ON u.id = p.user_id WHERE p.deleted IS NULL AND u.role != 'official' AND p.comment_count >= ?2 AND p.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE user_id = ?4)) WHERE heat >= ?2 ORDER BY heat DESC, comment_count DESC, id DESC LIMIT ?3")
+    + "FROM posts p JOIN users u ON u.id = p.user_id WHERE p.deleted IS NULL AND u.role != 'official' AND p.cat != 'course' AND p.comment_count >= ?2 AND p.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE user_id = ?4)) WHERE heat >= ?2 ORDER BY heat DESC, comment_count DESC, id DESC LIMIT ?3")
     .bind(since, HOT_MIN, HOT_MAX, a.user.id).all();
   return json({ ok: true, posts: (rs.results || []).map(rowPost) });
+}
+
+// ----- 코스(2026-12-02 코스 지도판) -----
+// course 칸을 화면에 줄 꼴로 읽는다. 깨졌으면 빈 코스
+function readCourse(raw) {
+  let c = null;
+  try { c = JSON.parse(raw || 'null'); } catch (e) { c = null; }
+  if (!c || typeof c !== 'object') c = {};
+  const stops = (Array.isArray(c.stops) ? c.stops : []).slice(0, C_LIM.stops[1]).map(s => ({ name: String((s && s.name) || ''), link: String((s && s.link) || ''), stay: +(s && s.stay) || 0, tip: String((s && s.tip) || '') }));
+  return { sido: SIDOS.includes(c.sido) ? c.sido : '', area: String(c.area || ''), when: C_WHEN.includes(c.when) ? c.when : '', tags: (Array.isArray(c.tags) ? c.tags : []).filter(t => C_TAGS.includes(t)), stops };
+}
+// 목록에는 장소 이름과 머문 시간만 준다(지도 링크 · 팁은 코스를 열었을 때)
+const courseBrief = c => ({ sido: c.sido, area: c.area, when: c.when, tags: c.tags, stops: c.stops.map(s => ({ name: s.name, stay: s.stay })) });
+const rowCourse = r => ({ ...rowPost(r), favs: r.favs || 0, course: courseBrief(readCourse(r.course)) });
+const FAVN = "(SELECT COUNT(*) FROM favs f WHERE f.kind = 'course' AND f.ref = CAST(p.id AS TEXT)) AS favs";
+const COURSE_COLS = 'p.id, p.cat, p.age, p.title, substr(p.body, 1, 140) AS preview, p.created, p.comment_count, p.views, p.course, u.nick, u.id AS uid, ' + BADGE + ', ' + FAVN;
+const stopNo = (error, at) => json({ ok: false, error, at }, 400);     // 몇 번째 장소에서 걸렸는지(at, 0부터)
+
+async function listCourses(request, env, sp) {
+  const a = await reader(request, env.DB);
+  if (a.err) return a.err;
+  const db = env.DB;
+  const sido = str(sp.get('sido'), 12), age = str(sp.get('age'), 10), tag = str(sp.get('tag'), 12), q = str(sp.get('q'), 60), before = +sp.get('before') || 0;
+  const limit = Math.min(Math.max(+sp.get('limit') || LIM.list, 1), LIM.listMax);
+  const byFav = sp.get('sort') === 'fav';      // 즐겨찾기 많은 코스(홈). 1번 이상 받은 것만, 다음 쪽 없이
+  const where = ["p.cat = 'course'", 'p.deleted IS NULL', 'p.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE user_id = ?)'], args = [a.user.id];
+  if (sido && SIDOS.includes(sido)) { where.push("json_extract(p.course, '$.sido') = ?"); args.push(sido); }
+  if (age && AGES.includes(age)) { where.push('p.age = ?'); args.push(age); }
+  if (tag && C_TAGS.includes(tag)) { where.push("EXISTS (SELECT 1 FROM json_each(p.course, '$.tags') WHERE value = ?)"); args.push(tag); }
+  // 코스는 많지 않아 색인 없이 제목 · 한마디 · 장소 이름을 훑는다
+  (q ? q.split(/\s+/).filter(Boolean).slice(0, 5) : []).forEach(w => {
+    const like = '%' + w.replace(/[\\%_]/g, c => '\\' + c) + '%';
+    where.push("(p.title LIKE ? ESCAPE '\\' OR p.body LIKE ? ESCAPE '\\' OR json_extract(p.course, '$.area') LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM json_each(p.course, '$.stops') s WHERE json_extract(s.value, '$.name') LIKE ? ESCAPE '\\'))");
+    args.push(like, like, like, like);
+  });
+  if (!byFav && before) { where.push('p.id < ?'); args.push(before); }
+  const sel = 'SELECT ' + COURSE_COLS + ' FROM posts p JOIN users u ON u.id = p.user_id WHERE ' + where.join(' AND ');
+  const sql = byFav ? 'SELECT * FROM (' + sel + ') WHERE favs > 0 ORDER BY favs DESC, id DESC LIMIT ?' : sel + ' ORDER BY p.id DESC LIMIT ?';
+  const rows = (await db.prepare(sql).bind(...args, limit + 1).all()).results || [];
+  const more = rows.length > limit;
+  if (more) rows.pop();
+  const ranks = await ranksOf(db, rows.map(x => x.uid));
+  return json({ ok: true, courses: rows.map(x => rowCourse({ ...x, rank: rankIn(ranks, x.uid) })), next: more && !byFav ? rows[rows.length - 1].id : null });
+}
+// 지도 칸: 시도마다 코스 수(차단한 아빠의 코스는 빼고)
+async function courseRegions(request, env) {
+  const a = await reader(request, env.DB);
+  if (a.err) return a.err;
+  const rs = await env.DB.prepare("SELECT json_extract(course, '$.sido') AS sido, COUNT(*) AS n FROM posts WHERE cat = 'course' AND deleted IS NULL AND user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE user_id = ?1) GROUP BY sido").bind(a.user.id).all();
+  const regions = {};
+  (rs.results || []).forEach(r => { if (SIDOS.includes(r.sido)) regions[r.sido] = r.n; });
+  return json({ ok: true, regions, total: Object.values(regions).reduce((s, n) => s + n, 0) });
+}
+async function createCourse(request, env) {
+  const a = await auth(request, env.DB);
+  if (a.err) return a.err;
+  if (!canWrite(a.user)) return no(a.user.blocked ? 'blocked' : 'verify', 403);
+  if (needTerms(a.user)) return no('terms', 403);
+  const b = await readJson(request);
+  if (!b) return no('bad_json');
+  const title = str(b.title, 200), note = str(b.body, 1000), sido = str(b.sido, 12), area = str(b.area, 40).replace(/\s+/g, ' '), age = str(b.age, 10), when = str(b.when, 6);
+  const tags = Array.from(new Set((Array.isArray(b.tags) ? b.tags : []).map(t => str(t, 12))));
+  const raw = Array.isArray(b.stops) ? b.stops : [];
+  if (len(title) < C_LIM.title[0] || len(title) > C_LIM.title[1]) return no('c_title');
+  if (len(note) > C_LIM.note[1]) return no('c_note');
+  if (!SIDOS.includes(sido)) return no('c_sido');
+  if (!/^[가-힣0-9 ]+$/.test(area) || len(area) < C_LIM.area[0] || len(area) > C_LIM.area[1]) return no('c_area');
+  if (age && !AGES.includes(age)) return no('age');
+  if (!C_WHEN.includes(when)) return no('bad_json');
+  if (tags.length > C_LIM.tags || tags.some(t => !C_TAGS.includes(t))) return no('c_tags');
+  if (raw.length < C_LIM.stops[0] || raw.length > C_LIM.stops[1]) return no('c_stops');
+  const stops = [];
+  for (let i = 0; i < raw.length; i++) {
+    const s = raw[i] && typeof raw[i] === 'object' ? raw[i] : {};
+    const name = str(s.name, 100), tip = str(s.tip, 300), stay = +s.stay || 0, link = mapLink(s.link);
+    if (len(name) < C_LIM.name[0] || len(name) > C_LIM.name[1]) return stopNo('c_name', i);
+    if (link === null) return stopNo('c_link', i);
+    if (stay && !C_STAYS.includes(stay)) return stopNo('c_stay', i);
+    if (len(tip) > C_LIM.tip[1]) return stopNo('c_tip', i);
+    stops.push({ name, link, stay, tip });
+  }
+  const all = [title, note, area].concat(stops.map(s => s.name + '\n' + s.tip)).join('\n');
+  const bad = findBadWord(all);
+  if (bad) return badWord(bad);
+  const pv = findPrivate(all);
+  if (pv) return privateNo(pv);
+  if (!isAdmin(a.user) && !(await allow(env.DB, 'u:' + a.user.id, 'course'))) return no('limit', 429);
+  const r = await env.DB.prepare("INSERT INTO posts (user_id, cat, age, title, body, created, course) VALUES (?1, 'course', ?2, ?3, ?4, ?5, ?6)")
+    .bind(a.user.id, age, title, note, nowIso(), JSON.stringify({ sido, area, when, tags, stops })).run();
+  const ranks = await ranksOf(env.DB, [a.user.id]);
+  return json({ ok: true, id: r.meta && r.meta.last_row_id, rank: rankIn(ranks, a.user.id) });
+}
+// 즐겨찾기 켜고 끄기. 코스는 있는 코스만 켤 수 있고, 끄기는 지워진 코스여도 된다. n = 그 코스의 즐겨찾기 수
+async function toggleFav(request, env) {
+  const a = await reader(request, env.DB);
+  if (a.err) return a.err;
+  const b = await readJson(request);
+  if (!b) return no('bad_json');
+  const kind = FAV_KINDS.includes(b.kind) ? b.kind : '', ref = str(b.ref, 60), on = b.on !== false;
+  if (!kind || !/^[A-Za-z0-9_-]{1,60}$/.test(ref) || (kind === 'course' && !/^\d{1,12}$/.test(ref))) return no('bad_json');
+  if (kind === 'course' && on && !(await env.DB.prepare("SELECT 1 AS x FROM posts WHERE id = ?1 AND cat = 'course' AND deleted IS NULL").bind(+ref).first())) return no('not_found', 404);
+  if (!(await allow(env.DB, 'u:' + a.user.id, 'fav'))) return no('limit', 429);
+  if (on) await env.DB.prepare('INSERT OR IGNORE INTO favs (user_id, kind, ref, created) VALUES (?1, ?2, ?3, ?4)').bind(a.user.id, kind, ref, nowIso()).run();
+  else await env.DB.prepare('DELETE FROM favs WHERE user_id = ?1 AND kind = ?2 AND ref = ?3').bind(a.user.id, kind, ref).run();
+  const n = kind === 'course' ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM favs WHERE kind = 'course' AND ref = ?1").bind(ref).first()).n : null;
+  return json({ ok: true, on, n });
 }
 
 // ----- Q&A · 제보(11-05 휴먼쌤 "하단에 '질문하기' 기능을 추가해서 관리자가 해당 질문을 보고 추가할 수 있도록") -----
@@ -337,8 +471,10 @@ async function getPost(request, env, id, sp) {
   const a = await reader(request, env.DB);
   if (a.err) return a.err;
   const db = env.DB;
-  const p = await db.prepare('SELECT p.id, p.cat, p.age, p.title, p.body, p.created, p.comment_count, p.views, u.nick, u.id AS uid, ' + BADGE + ' '
-    + 'FROM posts p JOIN users u ON u.id = p.user_id WHERE p.id = ?1 AND p.deleted IS NULL').bind(id).first();
+  const p = await db.prepare('SELECT p.id, p.cat, p.age, p.title, p.body, p.created, p.comment_count, p.views, p.course, u.nick, u.id AS uid, ' + BADGE + ', '
+    + "(SELECT COUNT(*) FROM favs f WHERE f.kind = 'course' AND f.ref = CAST(p.id AS TEXT)) AS favs, "
+    + "EXISTS (SELECT 1 FROM favs f WHERE f.kind = 'course' AND f.ref = CAST(p.id AS TEXT) AND f.user_id = ?2) AS faved "
+    + 'FROM posts p JOIN users u ON u.id = p.user_id WHERE p.id = ?1 AND p.deleted IS NULL').bind(id, a.user.id).first();
   if (!p) return no('not_found', 404);
   if (await db.prepare('SELECT 1 AS x FROM user_blocks WHERE user_id = ?1 AND blocked_id = ?2').bind(a.user.id, p.uid).first()) return no('user_blocked', 403);
   // 조회수(11-13): 글쓴이가 아닌 회원이 그 기기에서 처음 열 때(화면이 v=1을 붙인다)만 올린다. 스크립트로 되풀이해도 같은 회원 · 같은 질문은 하루 한 번.
@@ -352,7 +488,8 @@ async function getPost(request, env, id, sp) {
   const list = cs.results || [];
   const ranks = await ranksOf(db, [p.uid].concat(list.map(c => c.uid)));
   return json({ ok: true,
-    post: { id: p.id, cat: p.cat, age: p.age || '', title: p.title, body: p.body, created: p.created, comments: p.comment_count, views: p.views || 0, nick: p.nick, uid: p.uid, badge: p.badge || '', rank: rankIn(ranks, p.uid) },
+    post: { id: p.id, cat: p.cat, age: p.age || '', title: p.title, body: p.body, created: p.created, comments: p.comment_count, views: p.views || 0, nick: p.nick, uid: p.uid, badge: p.badge || '', rank: rankIn(ranks, p.uid),
+      course: p.cat === 'course' ? readCourse(p.course) : null, favs: p.favs || 0, faved: !!p.faved },
     comments: list.map(c => ({ id: c.id, body: c.body, created: c.created, nick: c.nick, uid: c.uid, badge: c.badge || '', rank: rankIn(ranks, c.uid) })) });
 }
 
@@ -387,10 +524,10 @@ async function deletePost(request, env, id) {
   if (p.user_id !== a.user.id && !isAdmin(a.user)) return no('forbidden', 403);
   // 다른 아빠의 답이 달린 질문은 글쓴이가 지우지 못한다(11-13 운영자 "추천대로": 지우면 남의 답과 그 점수까지 사라져서). 관리자는 지울 수 있고, 글쓴이는 운영자에게 요청한다
   if (!isAdmin(a.user) && await env.DB.prepare('SELECT 1 AS x FROM comments WHERE post_id = ?1 AND user_id != ?2 AND deleted IS NULL LIMIT 1').bind(id, p.user_id).first()) return no('has_answers', 409);
-  // 내용은 바로 비운다(아이 정보를 실수로 적은 글이 DB에 남지 않게). 달린 댓글도 글과 함께 사라지므로 내용을 비운다.
+  // 내용은 바로 비운다(아이 정보를 실수로 적은 글이 DB에 남지 않게). 달린 댓글도 글과 함께 사라지므로 내용을 비운다. 코스의 장소 · 링크(course)도 비운다
   const at = nowIso();
   await env.DB.batch([
-    env.DB.prepare("UPDATE posts SET deleted = ?1, title = '', body = '' WHERE id = ?2").bind(at, id),
+    env.DB.prepare("UPDATE posts SET deleted = ?1, title = '', body = '', course = NULL WHERE id = ?2").bind(at, id),
     env.DB.prepare("UPDATE comments SET body = '', deleted = COALESCE(deleted, ?1) WHERE post_id = ?2").bind(at, id)
   ]);
   return json({ ok: true });
@@ -431,8 +568,9 @@ async function addComment(request, env, postId) {
   if (len(text) < LIM.comment[0] || len(text) > LIM.comment[1]) return no('comment_len');
   const bad = findBadWord(text);
   if (bad) return badWord(bad);
-  const p = await env.DB.prepare('SELECT id FROM posts WHERE id = ?1 AND deleted IS NULL').bind(postId).first();
+  const p = await env.DB.prepare('SELECT id, cat FROM posts WHERE id = ?1 AND deleted IS NULL').bind(postId).first();
   if (!p) return no('not_found', 404);
+  if (p.cat === 'course') { const pv = findPrivate(text); if (pv) return privateNo(pv); }    // 코스 댓글에도 전화번호 · 집 호수 · 날짜를 막는다(12-02)
   if (!isAdmin(a.user) && !(await allow(env.DB, 'u:' + a.user.id, 'comment'))) return no('limit', 429);
   const created = nowIso();
   const [r] = await env.DB.batch([
@@ -469,7 +607,7 @@ async function report(request, env) {
 // 글·댓글 숨기기 = 지우기와 같다(내용을 비움). 관리자 신고 처리와 '모두 숨김'이 쓴다.
 function hidePostStmts(db, id, at) {
   return [
-    db.prepare("UPDATE posts SET deleted = COALESCE(deleted, ?1), title = '', body = '' WHERE id = ?2").bind(at, id),
+    db.prepare("UPDATE posts SET deleted = COALESCE(deleted, ?1), title = '', body = '', course = NULL WHERE id = ?2").bind(at, id),
     db.prepare("UPDATE comments SET body = '', deleted = COALESCE(deleted, ?1) WHERE post_id = ?2").bind(at, id)
   ];
 }
@@ -1003,7 +1141,8 @@ function eraseUser(db, uid, keepRow) {
     db.prepare('UPDATE posts SET comment_count = (SELECT COUNT(*) FROM comments c WHERE c.post_id = posts.id AND c.deleted IS NULL) '
       + 'WHERE id IN (SELECT post_id FROM comments WHERE user_id = ?1)').bind(uid),
     db.prepare("UPDATE comments SET body = '', deleted = COALESCE(deleted, ?1) WHERE post_id IN (SELECT id FROM posts WHERE user_id = ?2)").bind(at, uid),
-    db.prepare("UPDATE posts SET title = '', body = '', deleted = COALESCE(deleted, ?1) WHERE user_id = ?2").bind(at, uid),
+    db.prepare("UPDATE posts SET title = '', body = '', course = NULL, deleted = COALESCE(deleted, ?1) WHERE user_id = ?2").bind(at, uid),
+    db.prepare('DELETE FROM favs WHERE user_id = ?1').bind(uid),
     db.prepare('UPDATE invites SET revoked = 1 WHERE owner_id = ?1 AND used_by IS NULL').bind(uid),
     db.prepare('DELETE FROM applications WHERE user_id = ?1').bind(uid),
     db.prepare('DELETE FROM user_blocks WHERE user_id = ?1 OR blocked_id = ?1').bind(uid),
@@ -1028,26 +1167,36 @@ async function me(request, env) {
   const a = await auth(request, env.DB);
   if (a.err) return a.err;
   const db = env.DB, uid = a.user.id;
-  const [ps, cs, ap, bl] = await db.batch([
-    db.prepare('SELECT id, cat, age, title, substr(body, 1, 140) AS preview, created, comment_count FROM posts WHERE user_id = ?1 AND deleted IS NULL ORDER BY id DESC LIMIT 100').bind(uid),
-    db.prepare('SELECT c.id, c.body, c.created, c.post_id, p.title AS post_title FROM comments c JOIN posts p ON p.id = c.post_id '
+  const [ps, cs, ap, bl, mc, fv, fc] = await db.batch([
+    db.prepare("SELECT id, cat, age, title, substr(body, 1, 140) AS preview, created, comment_count FROM posts WHERE user_id = ?1 AND deleted IS NULL AND cat != 'course' ORDER BY id DESC LIMIT 100").bind(uid),
+    db.prepare('SELECT c.id, c.body, c.created, c.post_id, p.title AS post_title, p.cat AS post_cat FROM comments c JOIN posts p ON p.id = c.post_id '
       + 'WHERE c.user_id = ?1 AND c.deleted IS NULL AND p.deleted IS NULL ORDER BY c.id DESC LIMIT 100').bind(uid),
     db.prepare('SELECT status, created FROM applications WHERE user_id = ?1 ORDER BY id DESC LIMIT 1').bind(uid),
     db.prepare('SELECT u.id, u.nick FROM user_blocks b JOIN users u ON u.id = b.blocked_id WHERE b.user_id = ?1 ORDER BY b.created DESC LIMIT 200').bind(uid),
+    // 코스 지도판(12-02): 내가 올린 코스 · 즐겨찾기(코스 · 가이드 · 아빠단)
+    db.prepare('SELECT ' + COURSE_COLS + " FROM posts p JOIN users u ON u.id = p.user_id WHERE p.user_id = ?1 AND p.cat = 'course' AND p.deleted IS NULL ORDER BY p.id DESC LIMIT 100").bind(uid),
+    db.prepare("SELECT kind, ref FROM favs WHERE user_id = ?1 AND kind != 'course' ORDER BY created DESC LIMIT 300").bind(uid),
+    db.prepare('SELECT ' + COURSE_COLS + " FROM favs f JOIN posts p ON f.kind = 'course' AND f.ref = CAST(p.id AS TEXT) JOIN users u ON u.id = p.user_id "
+      + "WHERE f.user_id = ?1 AND p.cat = 'course' AND p.deleted IS NULL AND p.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE user_id = ?1) ORDER BY f.created DESC LIMIT 200").bind(uid),
     db.prepare('UPDATE users SET last_seen = ?1 WHERE id = ?2').bind(nowIso(), uid)
   ]);
   const invites = a.user.verified === 1 ? await myInvites(db, uid) : [];
   const badge = badgeOf(a.user);
   // 내 글에 달린 새 댓글(남이 단 것, 마지막으로 본 뒤): 수와 최근 20개
   const newN = await newCommentCount(db, a.user);
-  const recent = newN ? await db.prepare('SELECT c.id, c.body, c.created, c.post_id, p.title AS post_title, u.nick FROM comments c JOIN posts p ON p.id = c.post_id JOIN users u ON u.id = c.user_id '
+  const recent = newN ? await db.prepare('SELECT c.id, c.body, c.created, c.post_id, p.title AS post_title, p.cat AS post_cat, u.nick FROM comments c JOIN posts p ON p.id = c.post_id JOIN users u ON u.id = c.user_id '
     + 'WHERE p.user_id = ?1 AND c.user_id != ?1 AND c.deleted IS NULL AND p.deleted IS NULL AND c.created > ?2' + NOT_BLOCKED + ' ORDER BY c.id DESC LIMIT 20').bind(uid, a.user.comments_seen || '').all() : { results: [] };
-  const mine = (await ranksOf(db, [uid])).get(uid);
+  const favCourses = fc.results || [];
+  const ranks = await ranksOf(db, [uid].concat(favCourses.map(x => x.uid)));
+  const mine = ranks.get(uid);
   const ref = mine.rank != null && canWrite(a.user) ? await myRef(db, uid) : null;
+  const favOf = k => (fv.results || []).filter(x => x.kind === k).map(x => x.ref);
   return json({ ok: true, user: pubUser(a.user), rank: mine.rank, points: mine.points, days: mine.days, ref, application: (ap.results || [])[0] || null, blocks: bl.results || [], invites, invite_max: isAdmin(a.user) ? null : INVITE_MAX, has_recovery: !!a.user.recovery_hash,
-    new_comments: newN, new_list: (recent.results || []).map(c => ({ id: c.id, body: c.body, created: c.created, post_id: c.post_id, post_title: c.post_title, nick: c.nick })),
+    new_comments: newN, new_list: (recent.results || []).map(c => ({ id: c.id, body: c.body, created: c.created, post_id: c.post_id, post_title: c.post_title, post_cat: c.post_cat, nick: c.nick })),
     posts: (ps.results || []).map(r => rowPost({ ...r, nick: a.user.nick, uid, badge, rank: mine.rank })),
-    comments: (cs.results || []).map(c => ({ id: c.id, body: c.body, created: c.created, post_id: c.post_id, post_title: c.post_title })) });
+    comments: (cs.results || []).map(c => ({ id: c.id, body: c.body, created: c.created, post_id: c.post_id, post_title: c.post_title, post_cat: c.post_cat })),
+    courses: (mc.results || []).map(r => rowCourse({ ...r, rank: mine.rank })),
+    favs: { course: favCourses.map(r => rowCourse({ ...r, rank: rankIn(ranks, r.uid) })), guide: favOf('guide'), dad: favOf('dad') } });
 }
 
 async function rename(request, env) {

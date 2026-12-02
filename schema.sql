@@ -84,7 +84,8 @@ CREATE TABLE IF NOT EXISTS posts (
   created       TEXT NOT NULL,
   comment_count INTEGER NOT NULL DEFAULT 0,
   deleted       TEXT,
-  views         INTEGER NOT NULL DEFAULT 0   -- 조회수(11-13). 글쓴이가 아닌 회원이 그 기기에서 처음 열 때만 1 올린다. 누가 봤는지는 저장하지 않는다. 기존 표에는 MIGRATIONS로 더함
+  views         INTEGER NOT NULL DEFAULT 0,  -- 조회수(11-13). 글쓴이가 아닌 회원이 그 기기에서 처음 열 때만 1 올린다. 누가 봤는지는 저장하지 않는다. 기존 표에는 MIGRATIONS로 더함
+  course        TEXT                         -- 코스(12-02 코스 지도판, cat = 'course'): {sido, area, when, tags, stops:[{name, link, stay, tip}]} JSON. 질문 글은 NULL. 기존 표에는 MIGRATIONS로 더함
 );
 CREATE INDEX IF NOT EXISTS posts_list ON posts (deleted, id);
 CREATE INDEX IF NOT EXISTS posts_cat  ON posts (cat, deleted, id);
@@ -102,6 +103,16 @@ CREATE TABLE IF NOT EXISTS comments (
 );
 CREATE INDEX IF NOT EXISTS comments_post ON comments (post_id, id);
 CREATE INDEX IF NOT EXISTS comments_user ON comments (user_id);
+
+-- 즐겨찾기(12-02 코스 지도판): kind = course(코스 글 번호) · guide(가이드 글 id) · dad(아빠단 id). 내 코스를 남이 즐겨찾기하면 계급 점수에 들어간다. 탈퇴하면 그 사람의 줄을 지운다
+CREATE TABLE IF NOT EXISTS favs (
+  user_id INTEGER NOT NULL,
+  kind    TEXT NOT NULL,
+  ref     TEXT NOT NULL,
+  created TEXT NOT NULL,
+  PRIMARY KEY (user_id, kind, ref)
+);
+CREATE INDEX IF NOT EXISTS favs_ref ON favs (kind, ref);
 
 -- 신고(11-04 검수 21). kind = post · comment. handled = 처리 시각(NULL이면 대기), result = hidden(숨김) · kept(그대로 둠)
 CREATE TABLE IF NOT EXISTS reports (

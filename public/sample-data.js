@@ -54,5 +54,42 @@ window.YK_SAMPLE = {
     { id: 18, post_id: 7, user_id: 3, h: 35, body: '보건소 이유식 수업 있는 곳도 있어요. 저희 지역은 아빠도 환영이었어요.' },
     { id: 19, post_id: 8, user_id: 2, h: 15, body: '"소리 날 수 있어요" 먼저 말씀드리는 거 좋은 방법이네요. 다음 달 비행 앞두고 있어서 저장합니다.' },
     { id: 20, post_id: 9, user_id: 6, h: 2, body: '저희 집은 신발이에요. 매일 아침 신발 협상 중…' }
-  ]
+  ],
+  // 견본 코스(12-02 코스 지도판, config.js COURSE_MAP일 때만 보임). 모두 지어낸 코스이고 장소 이름도 일부러 두루뭉술하게(실제 가게 · 시설의 후기가 아님).
+  // sido = 시도 키, stay = 머문 분(30 · 60 · 90 · 120 · 180 · 240), link는 없어도 된다(없으면 화면이 지도 앱 검색으로 잇는다)
+  courses: [
+    { id: 21, user_id: 4, h: 220, sido: 'gyeonggi', area: '수원', age: 'kid', when: 'am', tags: ['rain', 'indoor', 'food'], title: '비 오는 토요일, 실내 반나절',
+      note: '주차는 과학관 쪽이 넓어요. 점심은 아이 의자 있는 집으로.',
+      stops: [{ name: '어린이 과학관', link: 'https://map.kakao.com/link/search/%EC%96%B4%EB%A6%B0%EC%9D%B4%EA%B3%BC%ED%95%99%EA%B4%80', stay: 120, tip: '문 열 때 가면 체험 줄이 짧아요' },
+        { name: '시장 안 칼국수집', stay: 60, tip: '아이용 그릇을 따로 줘요' }, { name: '시립 도서관 어린이실', stay: 60, tip: '신발 벗는 칸이 있어 낮잠 전에 쉬기 좋아요' }] },
+    { id: 22, user_id: 6, h: 190, sido: 'seoul', area: '마포', age: 'baby', when: 'pm', tags: ['stroller', 'nature', 'free'], title: '유모차로 한 바퀴, 강변 산책 코스',
+      note: '경사로가 완만해서 유모차 밀기 편했어요.',
+      stops: [{ name: '강변 공원 잔디밭', link: 'https://map.naver.com/p/search/%EA%B0%95%EB%B3%80%EA%B3%B5%EC%9B%90', stay: 60, tip: '그늘은 다리 아래 쪽' }, { name: '공원 안 수유실', stay: 30, tip: '기저귀 갈이대 있음' }, { name: '강변 카페', stay: 60, tip: '유모차 들어가는 1층 자리' }] },
+    { id: 23, user_id: 8, h: 160, sido: 'jeju', area: '제주시', age: 'low', when: 'day', tags: ['outdoor', 'animal', 'nature'], title: '제주 하루, 동물 보고 숲길 걷기',
+      note: '',
+      stops: [{ name: '아이랑 가는 목장', stay: 90, tip: '먹이 주기는 오전에' }, { name: '숲길 산책로', stay: 60, tip: '유모차는 어려워요. 아기띠 추천' }, { name: '바닷가 놀이터', stay: 60, tip: '' }] },
+    { id: 24, user_id: 1, h: 130, sido: 'incheon', area: '송도', age: 'kid', when: 'pm', tags: ['indoor', 'learn', 'rain'], title: '송도 실내 놀이와 책 읽기',
+      note: '예약하고 가면 기다리지 않아요.',
+      stops: [{ name: '어린이 박물관', stay: 120, tip: '예약하고 가기' }, { name: '동네 도서관', stay: 60, tip: '' }] },
+    { id: 25, user_id: 9, h: 100, sido: 'busan', area: '해운대', age: 'high', when: 'am', tags: ['outdoor', 'water', 'food'], title: '초등 아들과 바다 아침 코스',
+      note: '아침 일찍 나가면 주차가 쉬워요.',
+      stops: [{ name: '해변 산책로', stay: 60, tip: '아침엔 한산해요' }, { name: '아쿠아리움', stay: 120, tip: '' }, { name: '국밥집', stay: 60, tip: '아이용 순한 국물이 있어요' }] },
+    { id: 26, user_id: 5, h: 70, sido: 'daejeon', area: '유성', age: 'low', when: 'day', tags: ['learn', 'indoor', 'rain'], title: '과학 좋아하는 아이와 하루',
+      note: '',
+      stops: [{ name: '과학관', stay: 180, tip: '인기 체험은 들어가자마자 줄 서기' }, { name: '수목원', stay: 60, tip: '' }] },
+    { id: 27, user_id: 2, h: 44, sido: 'gyeonggi', area: '파주', age: 'kid', when: 'day', tags: ['outdoor', 'nature', 'food'], title: '책 마을 산책과 들판 피크닉',
+      note: '돗자리와 물티슈는 넉넉히.',
+      stops: [{ name: '책 마을 산책길', stay: 60, tip: '' }, { name: '어린이 책 카페', stay: 90, tip: '아이 책 코너가 넓어요' }, { name: '호수 공원', stay: 60, tip: '돗자리 챙기기' }] },
+    { id: 28, user_id: 7, h: 20, sido: 'gangwon', area: '춘천', age: 'teen', when: 'day', tags: ['outdoor', 'food'], title: '사춘기 딸과 자전거 타고 닭갈비',
+      note: '말이 적은 딸도 자전거 위에서는 말이 많아져요.',
+      stops: [{ name: '호숫가 자전거길', stay: 120, tip: '2인용 자전거 빌리기' }, { name: '닭갈비 골목', stay: 60, tip: '' }] }
+  ],
+  ccomments: [
+    { id: 31, post_id: 21, user_id: 2, h: 200, body: '비 오는 날 가 봤는데 문 열 때 가는 게 맞아요. 점심 전에 사람이 많아져요.' },
+    { id: 32, post_id: 21, user_id: 9, h: 150, body: '아이 그릇 따로 준다는 정보 고마워요.' },
+    { id: 33, post_id: 22, user_id: 3, h: 170, body: '경사로 정보 좋네요. 수유실 자리도 저장합니다.' },
+    { id: 34, post_id: 23, user_id: 4, h: 120, body: '숲길은 아기띠가 맞아요. 유모차 끌고 갔다가 고생했어요.' },
+    { id: 35, post_id: 26, user_id: 1, h: 50, body: '인기 체험 줄 서기 꿀팁이네요.' }
+  ],
+  cfavs: [[1, 21], [2, 21], [3, 21], [5, 22], [7, 22], [9, 23], [2, 26]]
 };
