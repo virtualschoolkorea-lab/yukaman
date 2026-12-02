@@ -202,6 +202,8 @@
   // 사이트 아래 운영자 표시(11-13 운영자가 보낸 꼴 그대로: 운영 · 메일 · 사업자등록번호 · 개인정보처리방침). 모든 화면 아래에 한 번
   (function () {
     const ft = document.getElementById('sitefoot'); if (!ft) return;
+    // 코스 지도판(12-02 운영자 "하단 푸터 이건 다 삭제해도 되나?"): 파는 것이 없어 운영자 · 메일 · 사업자번호 줄은 빼고, 법으로 늘 보여야 하는 개인정보처리방침과 약관 링크만. 운영자와 연락처는 처리방침 안에 있다
+    if (window.YK_CONFIG && window.YK_CONFIG.COURSE_MAP) { ft.innerHTML = '<a href="terms.html">이용약관</a> · <a class="pp" href="privacy.html">개인정보처리방침</a>'; return; }
     ft.innerHTML = '<span>운영 버추얼스쿨코리아</span> · <a href="mailto:virtualschoolkorea@gmail.com">virtualschoolkorea@gmail.com</a> · <span>사업자등록번호 465-09-03231</span> · <a href="terms.html">이용약관</a> · <a class="pp" href="privacy.html">개인정보처리방침</a>';
   })();
   // 다크 모드: 저장값 auto(기기 따름) · light · dark. <html data-theme>로 CSS가 바뀐다(검수 25)
@@ -432,7 +434,15 @@
       u.token = token(); u.recovery = this.newRec(); this.save(); return { ok: true, user: pub(u), recovery: u.recovery };
     },
     async recoveryNew() { const u = this.need(); u.recovery = this.newRec(); this.save(); return { ok: true, recovery: u.recovery }; },
-    async logout() { const u = this.need(); u.token = null; this.save(); return { ok: true }; },
+    async logout() { const u = this.need(); u.token = null; this.save(); store.set('noAuto', 1); return { ok: true }; },
+    // 내 컴퓨터(localhost) 시험 모드는 가입한 아빠로 바로 연다(12-02 운영자 "일단 로그인은 한걸로"). 지어낸 시험 계정이고 이 기기에만 있다. 로그아웃하면 다시 만들지 않는다
+    autoLogin() {
+      if (!DEV_HOST || this.user() || store.get('noAuto')) return;
+      const d = this.load(), nick = '시험아빠';
+      const u = d.users.find(x => x.mine) || { id: d.seq.user++, nick, created: new Date(Date.now() - 40 * 86400e3).toISOString(), verified: true, how: 'naver', mine: true, recovery: this.newRec() };
+      if (d.users.indexOf(u) < 0) d.users.push(u);
+      u.token = token(); this.save();
+    },
     async deleteMe() {
       const u = this.need(), d = this.db, at = new Date().toISOString();
       d.posts.filter(p => p.user_id === u.id).forEach(p => { p.deleted = p.deleted || at; p.title = ''; p.body = ''; });
@@ -486,7 +496,7 @@
     try { return await remote[name].apply(remote, args); }
     catch (e) { if (e && e.code === 'no_api' && DEV_HOST) { setMode('local'); if (!local[name]) throw new ApiError('server'); return local[name].apply(local, args); } throw e; }
   }
-  function setMode(m) { if (mode === m) return; mode = m; if (m === 'local') { const u = local.user(); setMe(u ? pub(u) : null); } }
+  function setMode(m) { if (mode === m) return; mode = m; if (m === 'local') { local.autoLogin(); const u = local.user(); setMe(u ? pub(u) : null); } }
   const identityOn = () => !!(CFG.IDENTITY && CFG.IDENTITY.storeId && CFG.IDENTITY.channelKey) && mode === 'server';
   // 로그인 입구. NAVER_LOGIN을 켜면 네이버가 그 자리에 들어가고, 안 켜면 지금까지처럼 카카오다
   const socialOn = () => !!(CFG.NAVER_LOGIN || CFG.KAKAO_LOGIN) && mode === 'server';
@@ -600,7 +610,7 @@
   const WIDE = window.matchMedia('(min-width: 1100px)'), RAILED = window.matchMedia('(min-width: 1280px)');
   const isWide = () => WIDE.matches, hasRail = () => RAILED.matches;
   // 부제는 11-04 운영자 말씀. 오른쪽 단추가 있는 화면(커뮤니티)은 자리가 좁아 두 줄로 접는다
-  const brandBar = () => '<div class="brand"><span class="logo">' + DAD + '</span><span class="wm" role="img" aria-label="육아맨">' + WORDMARK + '</span><span class="tagline"><span>아빠 육아의</span> <span>모든 정보</span></span></div><div class="fill"></div>';
+  const brandBar = () => '<div class="brand"><span class="logo">' + DAD + '</span><span class="wm" role="img" aria-label="육아맨">' + WORDMARK + '</span><span class="tagline">' + (CM ? '<span>아빠랑 나들이</span> <span>코스 지도</span>' : '<span>아빠 육아의</span> <span>모든 정보</span>') + '</span></div><div class="fill"></div>';     // 코스 지도판 문구(12-02 운영자 "'아빠 육아의 모든 정보' 대신에 '아빠랑 나들이 코스 지도'로")
   const backBtn = to => '<button class="circ" data-back="' + esc(to) + '" aria-label="뒤로">' + ICON.back + '</button>';
   // 탭 제목(11-05 운영자 "상단에 이런 제목부분이 눈에 잘 안띄어. 심지어 홈 탭에는 이런 제목도 없어"): 노란 띠 + 그림 타일 + 큰 제목. right = 오른쪽 단추
   const pageHead = (e, t, sub, right) => '<header class="phead"><span class="pe" aria-hidden="true">' + e + '</span><div class="tx"><h1>' + esc(t) + '</h1>' + (sub ? '<p>' + esc(sub) + '</p>' : '') + '</div>' + (right || '') + '</header>';
@@ -617,6 +627,9 @@
   function back(to) { if (navStack.length > 1) history.back(); else go(to, true); }
   // 늦게 온 응답이 지금 화면을 덮어쓰지 않게 화면마다 번호를 둔다
   let renderSeq = 0;
+  // 코스 지도판 가이드 = 아빠들이 자주 찾는 질문(qa-data.js, 12-02). 주제 칸 이름표
+  const QA = window.YK_QA || { topics: [], items: [], links: {} };
+  const QA_T = {}; QA.topics.forEach(t => { QA_T[t.k] = t; });
 
   function parse() {
     const s = location.hash.replace(/^#\/?/, '').split('/').map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });
@@ -627,7 +640,10 @@
       if (s[0] === 'p' && /^\d+$/.test(s[1] || '')) return { name: 'redir', to: '#/c/' + s[1] };     // 코스도 글이라 옛 꼴 주소로 와도 코스로(질문이면 코스 화면이 '찾을 수 없음')
       if (s[0] === 'cwrite') return { name: 'cwrite' };
       if (s[0] === 'map') return { name: 'map' };
-      if (s[0] === 'guide') return s.length > 1 && s[1] ? { name: 'redir', to: '#/guide' } : { name: 'guide', cat: '' };
+      // 가이드 = 아빠들이 자주 찾는 질문(qa-data.js). #/guide/<주제> · #/qa/<질문 id>. 옛 가이드 글 주소(#/g/…)는 가이드로
+      if (s[0] === 'guide') return s[1] && !QA_T[s[1]] ? { name: 'redir', to: '#/guide' } : { name: 'guide', cat: s[1] || '' };
+      if (s[0] === 'qa') { const x = QA.items.find(i => i.id === s[1]); return x ? { name: 'guide', cat: x.t, open: x.id } : { name: 'redir', to: '#/guide' }; }
+      if (s[0] === 'g') return { name: 'redir', to: '#/guide' };
       if (['community', 'write', 'shop', 'calc', 'library'].indexOf(s[0]) >= 0) return { name: 'redir', to: s[0] === 'calc' || s[0] === 'library' ? '#/guide' : '#/' };
     }
     if (s[0] === 'guide' && s[1] === 'age' && AGE[s[2]]) return { name: 'guideage', key: s[2] };
@@ -656,7 +672,7 @@
     try {
       if (r.name === 'redir') { go(r.to, true); return; }
       if (r.name === 'home') await (CM ? renderCMHome() : renderHome());
-      else if (r.name === 'guide') { if (CM) renderCMGuide(); else renderGuide(r.cat); }
+      else if (r.name === 'guide') { if (CM) renderCMGuide(r.cat, r.open); else renderGuide(r.cat); }
       else if (r.name === 'courses') await renderCourses();
       else if (r.name === 'course') await renderCourse(r.id);
       else if (r.name === 'cwrite') renderCWrite();
@@ -1150,7 +1166,7 @@
       : x.go ? '<a class="btn primary golink" href="' + esc(x.go) + '">' + esc(x.t) + '</a>' : '').join('');
   }
   function renderGuideItem(id) {
-    if (CM) { renderCMGuideItem(id); return; }
+    if (CM) { location.replace('#/guide'); return; }     // 코스 지도판은 가이드 글 대신 자주 찾는 질문
     setTab('guide');
     // 정보 칸에서 짝 글로 합친 옛 글(11-13)은 그 짝 글로 넘긴다(official-data.js alias)
     if (GD.alias && GD.alias[id] && !GD.items.some(x => x.id === id)) { location.replace('#/g/' + GD.alias[id]); return; }
@@ -2868,7 +2884,7 @@
       + (rN.courses.length ? rN.courses.map(ccard).join('') : '<a class="notice vcta" href="#/cwrite" style="margin-top:0"><span class="e">🗺️</span><span>아직 코스 없음. <b>첫 코스 올리기</b></span></a>');
     const ids = rN.courses.map(x => x.id), fav = rF.courses.filter(x => ids.indexOf(x.id) < 0).slice(0, 3);
     $('#hMore').innerHTML = (fav.length ? '<div class="sec"><h2>즐겨찾기 많은 코스</h2></div><div class="list">' + fav.map(ccard).join('') + '</div>' : '')
-      + '<div class="sec"><h2>나가기 전에</h2><a class="all" href="#/guide">가이드 →</a></div><div class="glist" style="margin-top:0">' + ['play-weekend', 'play-rain'].map(gItem).filter(Boolean).map(grow).join('') + '</div>';
+      + '<div class="sec"><h2>나가기 전에</h2><a class="all" href="#/guide">자주 찾는 질문 →</a></div><div class="glist" style="margin-top:0">' + ['q-out-pack', 'q-safe-carseat'].map(qaOf).filter(Boolean).map(qaRow).join('') + '</div>';
   }
 
   // 코스 목록(#/courses): 지역 · 나이 · 태그 · 검색
@@ -2971,10 +2987,10 @@
     const kakao = k === 'kakao' ? s.link : 'https://map.kakao.com/link/search/' + q, naver = k === 'naver' ? s.link : 'https://map.naver.com/p/search/' + q;
     return '<div class="mapbtns"><a class="mk kakao" href="' + esc(kakao) + '" target="_blank" rel="noopener">카카오맵' + (k === 'kakao' ? '' : ' 검색') + '</a><a class="mk naver" href="' + esc(naver) + '" target="_blank" rel="noopener">네이버지도' + (k === 'naver' ? '' : ' 검색') + '</a></div>';
   }
-  // 이 코스 갈 때 볼 글: 남겨 둔 가이드 글에서 태그 · 나이로 두 편
+  // 이 코스 갈 때 볼 질문: 자주 찾는 질문에서 태그 · 나이로 두 개
   function courseGuides(p) {
     const tags = (p.course && p.course.tags) || [];
-    return ['play-weekend', tags.indexOf('rain') >= 0 || tags.indexOf('indoor') >= 0 ? 'play-rain' : p.age === 'baby' || p.age === 'expect' ? 'play-0-12' : 'play-rain'].map(gItem).filter(Boolean);
+    return ['q-out-pack', tags.indexOf('rain') >= 0 || tags.indexOf('indoor') >= 0 ? 'q-out-rain' : p.age === 'baby' || p.age === 'expect' ? 'q-out-baby' : 'q-safe-carseat'].map(qaOf).filter(Boolean);
   }
   async function renderCourse(id) {
     setTab('courses');
@@ -3013,7 +3029,7 @@
         + (s.stay || s.tip ? '<p>' + [stayText(s.stay), esc(s.tip)].filter(Boolean).join(' · ') + '</p>' : '') + stopLinks(s, c) + '</div></li>').join('') + '</ol>'
       + (total ? '<p class="cnote">머문 시간 합계 ' + stayText(total) + ' · 이동 시간은 빠짐</p>' : '')
       + '</article>'
-      + '<div class="sec"><h2>이 코스 갈 때 볼 글</h2></div><div class="glist" style="margin-top:0">' + courseGuides(p).map(grow).join('') + '</div>'
+      + '<div class="sec"><h2>이 코스 갈 때 볼 질문</h2></div><div class="glist" style="margin-top:0">' + courseGuides(p).map(qaRow).join('') + '</div>'
       + '<div class="sec"><h2>댓글 <span id="cmtN">' + r.comments.length + '</span></h2><small class="note">다녀온 아빠들의 한마디</small></div>'
       + '<div class="cmts" id="cmts">' + (r.comments.length ? r.comments.map(cmtItem).join('') : empty('아직 댓글 없음', '다녀왔거나 궁금한 점 남기기')) + '</div>'
       + '<div class="about qnote">문 여는 시간 · 요금 · 쉬는 날은 가기 전에 지도 앱에서 확인.<br><b>전화번호 · 집 주소 · 날짜 · 아이 이름은 적지 않기.</b> 욕설 · 광고는 올리기 불가.</div>'
@@ -3160,60 +3176,52 @@
     window.scrollTo(0, 0);
   }
 
-  // 가이드(12-02 운영자 "가이드는 새로 업데이트 안해도 되는 내용에 한해서 올리고"): 법 · 제도 · 값 · 상품처럼 바뀌는 글은 빼고, 집마다 쓰는 일반 조언(나들이 · 놀이 · 아빠 마음)만 둔다
-  const CM_KEEP = ['play-weekend', 'play-rain', 'play-0-12', 'mind-dad-blues', 'mind-sleep', 'mind-anger', 'mind-couple', 'mind-mom-only', 'mind-leave-self', 'mind-compare', 'mind-sibling', 'mind-teen'];
-  // 나이마다 꼭 볼 3편(시안 화면 6). 나이를 안 골랐으면 ''
-  const CM_MUST = { '': ['play-weekend', 'mind-couple', 'play-0-12'], expect: ['mind-couple', 'mind-sleep', 'mind-dad-blues'], baby: ['play-0-12', 'mind-sleep', 'mind-dad-blues'], kid: ['play-weekend', 'play-rain', 'mind-anger'],
-    low: ['play-weekend', 'mind-compare', 'mind-anger'], high: ['mind-compare', 'mind-anger', 'play-weekend'], teen: ['mind-teen', 'mind-couple', 'mind-anger'] };
-  // 이 판에 없는 질문게시판을 가리키는 카드 장(카드 그림에 글자가 박혀 있어 장째 뺀다)
-  const CM_HIDE_CARD = { 'play-weekend': [5], 'mind-mom-only': [8] };
-  const cmKept = id => CM_KEEP.indexOf(id) >= 0;
-  // 글 속의 '질문게시판에서 물어보세요' 문장과 이 판에 없는 화면으로 가는 단추를 뺀다(글 원본은 그대로)
-  const noBoard = s => (typeof s === 'string' && /질문게시판/.test(s) ? s.replace(/[^.!?]*질문게시판[^.!?]*[.!?]?/g, '').replace(/\s{2,}/g, ' ').trim() : s);
+  // 가이드 = 아빠들이 자주 찾는 질문(12-02 운영자 "가이드 탭에서 있는 정보들 다 쓸데없음 차라리 여기를 Q&A로 하되, 직접 질문 올리는 방식 말고 기존에 있던 정보들을 Q&A 형식으로 정리해서 주제별로 분류해서 올려줘").
+  // 질문과 답은 qa-data.js. ref 칸은 official-data.js의 Q&A 글을 그대로 쓰고, 이 판에 없는 화면(질문게시판 · 계산기 · 홈 '우리 아이')을 가리키는 문장은 뺀다
+  // 글 속의 이 판에 없는 화면으로 가는 문장과 단추를 뺀다(글 원본은 그대로)
+  const noBoard = s => (typeof s === 'string' && /질문게시판|계산기|'우리 아이'/.test(s) ? s.replace(/[^.!?]*(질문게시판|계산기|'우리 아이')[^.!?]*[.!?]?/g, '').replace(/\s{2,}/g, ' ').trim() : s);
   function cmBody(b) {
-    return (b || []).map(x => {
-      if (x.go) { const m = String(x.go).match(/^#\/g\/([\w-]+)$/); return (m && cmKept(m[1])) || x.go === '#/dads' ? x : null; }
-      if (x.p) { const p = noBoard(x.p); return p ? Object.assign({}, x, { p }) : null; }
+    return (b || []).map((x, i) => {
+      if (x.go) return x.go === '#/dads' ? x : null;
+      if (x.p) { const p = noBoard(i === 0 ? x.p.replace(/^A\.\s*/, '') : x.p); return p ? Object.assign({}, x, { p }) : null; }     // Q&A 글 첫 줄의 'A.'는 화면의 A 표시와 겹쳐 뺀다
       if (x.tip) { const t = noBoard(x.tip); return t ? Object.assign({}, x, { tip: t }) : null; }
       if (x.ul || x.ol) { const k = x.ul ? 'ul' : 'ol', list = x[k].map(noBoard).filter(Boolean); if (!list.length) return null; const y = Object.assign({}, x); y[k] = list; return y; }
       return x;
     }).filter(Boolean);
   }
   const dadRegionN = () => new Set(DADS.items.map(d => d.region).filter(r => r && r !== '전국')).size;
-  function renderCMGuide() {
-    setTab('guide'); bar(brandBar());
-    const key = currentAge(), a = AGE[key], must = (CM_MUST[a ? key : ''] || CM_MUST['']).map(gItem).filter(Boolean);
-    const sec = (t, ids) => '<div class="sec"><h2>' + t + '</h2><span>' + ids.length + '편</span></div><div class="glist" style="margin-top:0">' + ids.map(gItem).filter(Boolean).map(grow).join('') + '</div>';
-    view.innerHTML = '<section class="pad">' + pageHead('📚', '아빠 가이드', '우리 아이 나이에 꼭 볼 것만')
-      + agesRow(key)
-      + '<div class="sec shade"><h2>' + (a ? esc(a.name) + ' 아빠가 꼭 볼 3편' : '아빠가 꼭 볼 3편') + '</h2></div><div class="glist" style="margin-top:0">' + must.map(grow).join('') + '</div>'
-      + '<a class="dadbox" href="#/dads"><span class="ge">🤝</span><span class="tx"><small>아빠단 찾기</small><b>우리 동네 아빠단 ' + DADS.items.length + '곳</b><small>' + dadRegionN() + '개 시도 · 공공 · 민간 · 자발 모임</small></span><span class="go" aria-hidden="true">→</span></a>'
-      + sec('🎡 나들이 · 놀이', CM_KEEP.filter(id => /^play-/.test(id)))
-      + sec('🧠 아빠 마음', CM_KEEP.filter(id => /^mind-/.test(id)))
-      + notes(['집마다 다를 수 있는 일반 조언', '많이 힘들 때는 혼자 버티지 말고 전문가와 이야기하기'])
-      + '</section>';
-    window.scrollTo(0, 0);
-    $('#ages').addEventListener('click', ev => { const b = ev.target.closest('[data-age]'); if (!b) return; store.set('age', b.dataset.age === key ? '' : b.dataset.age); renderCMGuide(); });
+  const dadBox = () => '<a class="dadbox" href="#/dads"><span class="ge">🤝</span><span class="tx"><small>아빠단 찾기</small><b>우리 동네 아빠단 ' + DADS.items.length + '곳</b><small>' + dadRegionN() + '개 시도 · 공공 · 민간 · 자발 모임</small></span><span class="go" aria-hidden="true">→</span></a>';
+  // 질문 하나: 직접 쓴 답(a) 또는 official-data.js 글(ref)
+  function qaOf(id) {
+    const x = QA.items.find(i => i.id === id); if (!x) return null;
+    if (!x.ref) return Object.assign({ src: [] }, x, { links: (x.src || []).map(k => QA.links[k]).filter(Boolean) });
+    const g = gItem(x.ref); if (!g) return null;
+    return { id: x.id, t: x.t, law: 1, q: g.title.replace(/^Q\.\s*/, ''), g, links: g.sources || [] };
   }
-  function renderCMGuideItem(id) {
-    setTab('guide');
-    if (!cmKept(id)) { location.replace('#/guide'); return; }
-    const g = gItem(id), c = GCAT[g.cat] || {};
-    bar(backBtn('#/guide') + '<div class="fill atitle">아빠 가이드 · ' + esc(c.name || '') + '</div>');
-    const hide = CM_HIDE_CARD[id] || [], pages = g.cards ? Array.from({ length: g.cards }, (_, i) => i + 1).filter(i => hide.indexOf(i) < 0) : null;
-    view.innerHTML = '<section class="pad"><article class="garticle">'
-      + '<div class="meta"><span class="badge c-etc">' + esc(c.e || '') + ' ' + esc(c.name || '') + '</span>' + (g.tag ? '<span class="tag ' + tagCls(g.tag) + '">' + esc(g.tag) + '</span>' : '') + '</div>'
-      + '<h1>' + esc(g.title) + '</h1><p class="gsub">' + esc(g.sub) + '</p>'
-      + '<div class="cacts">' + favBtn('guide', g.id, favHas('guide', g.id)) + '</div>'
-      + (g.status === '일반 조언' ? '<div class="draft"><span>✍️</span><span>일반적인 조언. 집마다 다를 수 있음.</span></div>' : '')
-      + (g.cards ? cardDeck(g, pages) + '<details class="gfold"><summary>글로 자세히 보기</summary>' + blocks(g.body, g) + '</details>' : blocks(g.body, g))
-      + (g.sources && g.sources.length ? '<div class="srcs"><b>출처</b><ul>' + g.sources.map(s => '<li><a href="' + esc(s.u) + '" target="_blank" rel="noopener">' + esc(s.t) + '</a></li>').join('') + '</ul></div>' : '')
-      + fixBtn(g.id)
-      + '</article>'
-      + '<a class="glink" href="#/courses"><span>🗺️ 아빠들이 다녀온 코스 보기</span><span>→</span></a>'
+  const qaAll = () => QA.items.map(i => qaOf(i.id)).filter(Boolean);
+  function qaCard(x, open) {
+    return '<details class="qa cqa" id="qa-' + esc(x.id) + '"' + (open ? ' open' : '') + '><summary><span class="qm">Q</span><b>' + esc(x.q) + '</b></summary><div class="qa-a"><span class="am">A</span><div class="qa-b">'
+      + (x.g ? blocks(x.g.body, x.g) : x.a.map(p => '<p>' + esc(p) + '</p>').join(''))
+      + (x.law ? '<p class="qbase">2026년 11월 기준. 바뀔 수 있어 신청 전에 공식 안내 확인</p>' : '')
+      + (x.links.length ? '<details class="qsrc"><summary>출처 ' + x.links.length + '</summary><ul>' + x.links.map(s => '<li><a href="' + esc(s.u) + '" target="_blank" rel="noopener">' + esc(s.t) + '</a></li>').join('') + '</ul></details>' : '')
+      + '<div class="cacts">' + favBtn('guide', x.id, favHas('guide', x.id)) + '</div>'
+      + '</div></div></details>';
+  }
+  // 질문 줄(홈 · 코스 · PC 오른쪽 칸에서 가이드로 가는 짧은 줄)
+  const qaLink = x => '<a href="#/qa/' + esc(x.id) + '"><span class="e">' + esc((QA_T[x.t] || {}).e || '🙋') + '</span><span>' + esc(x.q) + '</span></a>';
+  const qaRow = x => '<a class="grow" href="#/qa/' + esc(x.id) + '"><span class="ge">' + esc((QA_T[x.t] || {}).e || '🙋') + '</span><span class="tx"><b>' + esc(x.q) + '</b><small>자주 찾는 질문 · ' + esc((QA_T[x.t] || {}).n || '') + '</small></span></a>';
+  function renderCMGuide(cat, open) {
+    setTab('guide'); bar(brandBar());
+    const all = qaAll(), tk = QA_T[cat] ? cat : '', n = k => all.filter(x => x.t === k).length;
+    const sec = t => { const list = all.filter(x => x.t === t.k); return list.length ? '<div class="sec"><h2>' + t.e + ' ' + esc(t.n) + '</h2><span>' + list.length + '개</span></div><div class="qalist" style="margin-top:0">' + list.map(x => qaCard(x, x.id === open)).join('') + '</div>' : ''; };
+    view.innerHTML = '<section class="pad">' + pageHead('📚', '아빠 가이드', '아빠들이 자주 찾는 질문')
+      + dadBox()
+      + '<div class="chips qtopics" data-keep="qa"><a class="chip' + (!tk ? ' on' : '') + '" href="#/guide">전체<i class="cn">' + all.length + '</i></a>' + QA.topics.map(t => '<a class="chip' + (tk === t.k ? ' on' : '') + '" href="#/guide/' + t.k + '">' + t.e + ' ' + esc(t.n) + '<i class="cn">' + n(t.k) + '</i></a>').join('') + '</div>'
+      + QA.topics.filter(t => !tk || t.k === tk).map(sec).join('')
+      + notes(['육아맨 가이드 글에서 옮긴 일반 안내. 집과 회사마다 다를 수 있음', '법 · 제도 · 금액은 2026년 11월 기준. 신청 전에 고용24 · 정부24 같은 공식 안내 확인', '법률 · 의료 자문이 아님. 다툼은 1350이나 전문가, 아이 진료는 의사에게'])
       + '</section>';
-    if (g.cards) wireDeck();
-    window.scrollTo(0, 0);
+    const el = open && document.getElementById('qa-' + open);
+    if (el) el.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
   }
   // 아빠단(가이드 안 칸, 12-02 운영자 "아빠단 내용은 가이드에 넣어줘"): 해마다 바뀌는 모집 시기 · 인원 · 공고 · 소식은 빼고, 어디에 어떤 모임이 있는지와 그 모임의 첫 화면 링크만
   function renderCMDads() {
@@ -3272,7 +3280,7 @@
     const F = Object.assign({ course: [], guide: [], dad: [] }, r.favs || {});
     store.set('favs', { course: F.course.map(x => String(x.id)), guide: F.guide.map(String), dad: F.dad.map(String) });
     const myC = r.courses || [], cCmts = (r.comments || []).filter(c => c.post_cat === 'course');
-    const gFav = F.guide.map(gItem).filter(g => g && cmKept(g.id)), dFav = F.dad.map(id => DADS.items.find(x => x.id === id)).filter(Boolean);
+    const gFav = F.guide.map(qaOf).filter(Boolean), dFav = F.dad.map(id => DADS.items.find(x => x.id === id)).filter(Boolean);
     const segs = [['course', '☆ 코스', F.course.length], ['guide', '☆ 가이드', gFav.length], ['dad', '☆ 아빠단', dFav.length], ['mine', '내 코스', myC.length]];
     view.innerHTML = '<section class="pad">' + pageHead('😊', 'MY')
       + '<div class="profile" style="margin-top:12px">' + profilePic(r) + '<div class="tx"><b>' + esc(r.user.nick) + '</b><small>' + ymd(r.user.created) + '부터 육아맨 · 코스 ' + myC.length + ' · 댓글 ' + cCmts.length + '</small></div><button type="button" class="edit" id="editNick">닉네임 바꾸기</button></div>'
@@ -3285,7 +3293,7 @@
     { const ms = $('#meSide'), rm = $('#railMe'); if (ms && rm && hasRail()) rm.appendChild(ms); }
     const paint = () => {
       $('#meList').innerHTML = cmSeg === 'course' ? (F.course.length ? F.course.map(ccard).join('') : empty('즐겨찾기한 코스 없음', '코스 안의 ☆ 즐겨찾기 누르기'))
-        : cmSeg === 'guide' ? (gFav.length ? '<div class="glist" style="margin-top:0">' + gFav.map(grow).join('') + '</div>' : empty('즐겨찾기한 가이드 없음', '글 안의 ☆ 즐겨찾기 누르기'))
+        : cmSeg === 'guide' ? (gFav.length ? '<div class="qalist" style="margin-top:0">' + gFav.map(x => qaCard(x)).join('') + '</div>' : empty('즐겨찾기한 질문 없음', '가이드 질문의 답 안에서 ☆ 즐겨찾기 누르기'))
         : cmSeg === 'dad' ? (dFav.length ? dFav.map(dadCard).join('') : empty('즐겨찾기한 아빠단 없음', '가이드 → 아빠단 찾기에서 ☆'))
         : (myC.length ? myC.map(ccard).join('') : empty('아직 올린 코스 없음', '다녀온 곳을 첫 코스로 올리기'));
     };
@@ -3310,16 +3318,13 @@
   }
   // PC 오른쪽 칸(코스 지도판)
   function railCM(r) {
-    const n = r.name, links = ids => '<div class="rlinks">' + ids.map(gItem).filter(Boolean).map(g => '<a href="#/g/' + esc(g.id) + '"><span class="e">' + esc(g.e) + '</span><span>' + esc(g.title) + '</span></a>').join('') + '</div>';
-    const out = '<section class="rbox"><h2>나가기 전에 볼 글</h2>' + links(['play-weekend', 'play-rain', 'play-0-12']) + '</section>';
+    const n = r.name, links = ids => '<div class="rlinks">' + ids.map(qaOf).filter(Boolean).map(qaLink).join('') + '</div>';
+    const out = '<section class="rbox"><h2>나가기 전에 볼 질문</h2>' + links(['q-out-pack', 'q-safe-carseat', 'q-out-rain']) + '<a class="btn line small" href="#/guide">자주 찾는 질문 전체</a></section>';
     const dads = '<section class="rbox"><h2>아빠단 찾기</h2><p class="rnote">전국 ' + DADS.items.length + '곳 · 공공 · 민간 · 자발 모임</p><a class="btn line small" href="#/dads">아빠단 보기</a></section>';
     const write = canWrite() ? '<section class="rbox"><h2>다녀온 곳 나누기</h2><p class="rnote">장소 2곳 이상, 지도 링크로.</p><a class="btn primary small" href="#/cwrite">코스 올리기</a></section>' : '';
     if (n === 'me') return me ? '<div id="railMe"></div>' : out + dads;
-    if (n === 'garticle') {
-      const g = gItem(r.id), rest = g ? CM_KEEP.filter(id => id !== g.id && gItem(id) && gItem(id).cat === g.cat).slice(0, 6) : [];
-      return (rest.length ? '<section class="rbox"><h2>' + esc((GCAT[g.cat] || {}).name || '') + ' 다른 글</h2>' + links(rest) + '</section>' : '') + dads;
-    }
-    if (n === 'guide' || n === 'dads' || n === 'dad') return out + dads;
+    if (n === 'guide') return write;     // 가이드 화면에는 아빠단 칸과 질문이 이미 다 있다
+    if (n === 'dads' || n === 'dad') return out;
     return '<div id="railRank"></div>' + write + out + dads;
   }
 
@@ -3352,8 +3357,8 @@
     const nv = (t, h, name, extra) => '<a class="nv' + (at.top === t ? ' on' : '') + '" href="' + h + '"' + (at.top === t ? ' aria-current="page"' : '') + '>' + tabIcon(t) + '<span>' + name + '</span>' + (extra || '') + '</a>';
     if (CM) {     // 코스 지도판: 아래 탭과 같은 다섯 칸
       const sideEl = $('#side'), focusedC = sideEl.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
-      const gsub = '<div class="subs"><a class="sv' + (at.top === 'guide' && !at.sub ? ' on' : '') + '" href="#/guide"><span class="e">📚</span>꼭 볼 글</a><a class="sv' + (at.sub === 'dads' ? ' on' : '') + '" href="#/dads"><span class="e">🤝</span>아빠단 찾기</a></div>';
-      sideEl.innerHTML = '<a class="sbrand" href="#/"><span class="logo">' + DAD + '</span><span class="bt"><span class="wm" role="img" aria-label="육아맨">' + WORDMARK + '</span><small>아빠 육아 코스 지도</small></span></a>'
+      const gsub = '<div class="subs"><a class="sv' + (at.top === 'guide' && !at.sub ? ' on' : '') + '" href="#/guide"><span class="e">🙋</span>자주 찾는 질문</a><a class="sv' + (at.sub === 'dads' ? ' on' : '') + '" href="#/dads"><span class="e">🤝</span>아빠단 찾기</a></div>';
+      sideEl.innerHTML = '<a class="sbrand" href="#/"><span class="logo">' + DAD + '</span><span class="bt"><span class="wm" role="img" aria-label="육아맨">' + WORDMARK + '</span><small>아빠랑 나들이 코스 지도</small></span></a>'
         + nv('home', '#/', '홈') + nv('courses', '#/courses', '코스') + nv('map', '#/map', '지도') + nv('guide', '#/guide', '가이드') + (at.top === 'guide' ? gsub : '')
         + nv('me', '#/me', 'MY', '<i class="dot" id="sideDot" aria-label="새 댓글"' + (meDotOn ? '' : ' hidden') + '></i>')
         + '<div class="fill"></div>'
@@ -3449,7 +3454,9 @@
   RAILED.addEventListener('change', () => render());
 
   // ----- 시작 -----
-  if (mode === 'local') { const u = local.user(); setMe(u ? pub(u) : null); }
+  if (mode === 'local') { local.autoLogin(); const u = local.user(); setMe(u ? pub(u) : null); }
+  // 내 컴퓨터에서 /api 없이 열었으면 첫 화면부터 시험 모드(가입한 시험 아빠)로
+  else if (CM && DEV_HOST) api('courseRegions').catch(() => {}).then(() => { if (mode === 'local') render(); });
   // 카카오·네이버에서 돌아왔을 때(?code=…&state=… 또는 ?error=…): 주소를 먼저 깨끗이 하고 원래 화면을 그린 뒤 마무리한다
   const loginBack = (function () {
     const p = new URLSearchParams(location.search), code = p.get('code'), err = p.get('error');

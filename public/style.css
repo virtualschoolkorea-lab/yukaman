@@ -1135,3 +1135,17 @@ a.btn { text-align: center; }
 [data-theme=dark] .stopbox.bad { border-color: #FCA5A5; }
 [data-theme=dark] .shint .bad, [data-theme=dark] .cerr { color: #FCA5A5; }
 [data-theme=dark] .shint .ok { color: #86EFAC; }
+/* 코스 지도판 가이드 = 아빠들이 자주 찾는 질문(12-02) */
+.qtopics { margin-top: 16px; }
+.cqa .qa-b { flex: 1; min-width: 0; }
+.cqa .qa-b p { margin: 1px 0 0; white-space: normal; }
+.cqa .qa-b p + p, .cqa .qa-b ul + p, .cqa .qa-b ol + p { margin-top: 8px; }
+.cqa .qa-b h2 { margin: 14px 0 4px; font-size: 15px; font-weight: 900; }
+.cqa .qa-b ul, .cqa .qa-b ol { margin: 6px 0 0; padding-left: 18px; font-size: 15px; line-height: 1.6; }
+.cqa .qa-b li + li { margin-top: 4px; }
+.cqa .qbase { margin-top: 10px !important; font-size: 12.5px !important; font-weight: 700; color: var(--sub); }
+.cqa .qsrc { margin-top: 6px; font-size: 13px; }
+.cqa .qsrc summary { display: inline; padding: 0; font-size: 12.5px; font-weight: 700; color: var(--sub); cursor: pointer; }
+.cqa .qsrc summary:after { content: none; }
+.cqa .qsrc ul { margin: 6px 0 0; padding-left: 16px; font-size: 12.5px; line-height: 1.5; }
+.cqa .cacts { margin-top: 10px; }
