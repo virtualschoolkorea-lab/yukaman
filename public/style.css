@@ -1088,21 +1088,25 @@ a.btn { text-align: center; }
 .mk { display: inline-flex; align-items: center; min-height: 38px; padding: 0 12px; border-radius: 10px; font-size: 13px; font-weight: 800; }
 .mk.kakao { background: #FEE500; color: #191600; }
 .mk.naver { background: #028A3F; color: #fff; }     /* 네이버 초록을 조금 짙게: 흰 글자 대비 4.5:1 이상 */
-/* 시도 칸 지도: 카카오 지도 열쇠가 생기기 전까지. 칸 자리는 app.js MAP_GRID */
-/* 지역 고르기(12-02 고침): 권역마다 한 줄, 같은 크기 단추 */
-.kmap { margin-top: 14px; padding: 4px 12px; border-radius: var(--r); background: var(--pri-l); }
-.krow { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-top: 1px solid rgba(31,86,184,.12); }
-.krow:first-child { border-top: 0; }
-.kg { flex: none; width: 42px; padding-top: 9px; font-size: 12.5px; font-weight: 800; color: var(--pri-d); letter-spacing: -.02em; }
-.kts { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.kt { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px; border: 1.5px solid transparent; border-radius: 999px; background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
-.kt b { font-size: 14px; font-weight: 800; letter-spacing: -.03em; white-space: nowrap; }
-.kt i { font-style: normal; font-size: 12.5px; font-weight: 800; color: var(--pri-d); }
-.kt i:empty { display: none; }
-.kt.zero { background: transparent; box-shadow: none; border-color: rgba(31,86,184,.18); color: var(--sub); }
-.kt.zero i { color: var(--mute); }
-.kt.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.kt.on i { color: var(--but); }
+/* 코스 지도(12-02 운영자 "임의로 하나 올리면 되잖아"): 우리나라 윤곽(korea-map.svg) 위에 지역마다 코스 수 단추. 단추 자리는 app.js KMAP_PIN */
+.kmap { position: relative; max-width: 560px; margin: 14px auto 0; aspect-ratio: 612 / 580; border-radius: var(--r); background: var(--pri-l); overflow: hidden; }
+.kmap .kland, .kmap .klines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.kmap .kland svg { display: block; width: 100%; height: 100%; }
+.kmap .sk { fill: var(--card); stroke: var(--line-s); stroke-width: 1.2; stroke-linejoin: round; }
+.kmap .nk { fill: var(--sub); opacity: .12; }
+.kmap .kn { font-size: 17px; font-weight: 700; fill: var(--mute); }
+.kmap .klines line { stroke: var(--pri-d); stroke-width: 1.8; opacity: .5; }
+.kmap .klines circle { fill: var(--pri-d); }
+.kpin { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 4px; height: 25px; padding: 0 7px; border: 1.5px solid var(--line-s); border-radius: 999px;
+        background: var(--card); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; box-shadow: var(--shadow); cursor: pointer; }
+.kpin:before { content: ""; position: absolute; inset: -8px -2px; }     /* 누르는 자리를 위아래로 넓힌다 */
+.kpin b { font-weight: 800; color: var(--pri-d); }
+.kpin b:empty { display: none; }
+.kpin.z { color: var(--sub); box-shadow: none; }
+.kpin.z b { color: var(--mute); }
+.kpin.on { background: #2F6FE0; border-color: #2F6FE0; color: #fff; }
+.kpin.on b { color: #FFE9A8; }
+@media (max-width: 359px) { .kpin { height: 22px; padding: 0 5px; font-size: 11.5px; } }
 /* 코스 올리기 */
 .lbl small.opt { margin-left: 4px; font-size: 12.5px; font-weight: 700; color: var(--mute); }
 .crow2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
@@ -1155,11 +1159,6 @@ a.btn { text-align: center; }
 .cqa .qsrc summary:after { content: none; }
 .cqa .qsrc ul { margin: 6px 0 0; padding-left: 16px; font-size: 12.5px; line-height: 1.5; }
 .cqa .cacts { margin-top: 10px; }
-/* 지도 지역 드롭다운(12-02 운영자 "그냥 드롭다운으로") */
-.ksel { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 14px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); }
-.ksel span { flex: none; font-size: 14px; font-weight: 800; color: var(--sub); }
-.ksel select { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 16px; font-weight: 800; }
-[data-theme=dark] .ksel select { color-scheme: dark; }
 
 /* 다크 모드 가독성(12-02 운영자 "다크모드에서 가독성이 좀 떨어지는거 같아"): 파란 글자를 밝게, 흐린 글자 한 단계 밝게, 흰 글자 단추는 진한 파랑 그대로 */
 [data-theme=dark] { --pri: #7EAAFF; --sub: #C3CAD6; --mute: #AAB3C2; --line: #364056; }

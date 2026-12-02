@@ -2978,31 +2978,65 @@
     if (btn) btn.hidden = !cState.next;
   }
 
-  // 지도(12-02 시안 화면 3): 진짜 지도 대신 시도 고르기(12-02 지도는 네이버로 통일). 누르면 그 지역 코스. 장소마다 지도 앱으로 가는 단추는 코스 안에
-  // 같은 날 운영자 "이건 왜이렇게 난해하지?" → 나라 모양을 흉내 낸 크기 다른 칸(경기 · 강원 두 칸, 경남 두 줄)을 버리고, 권역마다 한 줄씩 같은 크기 단추로
-  const MAP_GROUPS = [['수도권', ['seoul', 'incheon', 'gyeonggi']], ['강원', ['gangwon']], ['충청', ['daejeon', 'sejong', 'chungbuk', 'chungnam']],
-    ['전라', ['gwangju', 'jeonbuk', 'jeonnam']], ['경상', ['busan', 'daegu', 'ulsan', 'gyeongbuk', 'gyeongnam']], ['제주', ['jeju']]];
+  // 지도(12-02 시안 화면 3): 누르면 그 지역 코스. 장소마다 지도 앱으로 가는 단추는 코스 안에(12-02 지도는 네이버로 통일)
+  // 같은 날 나라 모양을 흉내 낸 칸 → 권역 단추 → 드롭다운을 거쳐, 운영자 "임의로 하나 올리면 되잖아" → 우리나라 윤곽 그림 위에 지역마다 코스 수 단추.
+  // 지도 열쇠 없이 그리고 밖으로 나가는 요청도 없다(그림은 korea-map.svg, tools/build_korea_map.mjs가 만듦 — 투영은 거기와 같게).
+  // 장소 하나하나의 핀은 장소 좌표가 있어야 해서(지도 열쇠 · 장소 찾기 2판) 아직 없다.
+  const KMAP = { lon0: 124.5, lat1: 38.75, kx: 0.81, s: 100, w: 612, h: 580 };
+  const kxy = (lon, lat) => [(lon - KMAP.lon0) * KMAP.kx * KMAP.s, (KMAP.lat1 - lat) * KMAP.s];
+  // [점 경도, 점 위도, 단추 경도, 단추 위도]: 단추가 점에서 떨어진 곳(수도권 · 충청 · 동남권이 좁아서)은 이음선을 긋는다
+  const KMAP_PIN = {
+    seoul: [126.98, 37.56, 126.95, 38.05], incheon: [126.70, 37.45, 125.65, 37.50], gyeonggi: [127.30, 37.35, 127.75, 37.50],
+    gangwon: [128.25, 37.75, 128.55, 38.05], chungbuk: [127.75, 36.85, 128.15, 36.95], chungnam: [126.65, 36.45, 125.75, 36.50],
+    sejong: [127.28, 36.50, 126.90, 36.75], daejeon: [127.38, 36.35, 127.45, 36.20], jeonbuk: [127.10, 35.78, 127.00, 35.68],
+    gwangju: [126.85, 35.16, 126.85, 35.16], jeonnam: [126.55, 34.70, 126.45, 34.60], gyeongbuk: [128.75, 36.40, 128.95, 36.45],
+    daegu: [128.60, 35.87, 128.70, 35.87], gyeongnam: [128.25, 35.30, 128.20, 35.22], ulsan: [129.31, 35.54, 129.95, 35.55],
+    busan: [129.07, 35.18, 129.40, 35.00], jeju: [126.55, 33.38, 126.55, 33.38],
+  };
+  let kmapSvg = '';
+  function kmapHtml(pick) {
+    const at = p => 'left:' + (p[0] / KMAP.w * 100).toFixed(2) + '%;top:' + (p[1] / KMAP.h * 100).toFixed(2) + '%';
+    let lines = '', dots = '', pins = '';
+    SIDO_LIST.forEach(([s, name]) => {
+      const q = KMAP_PIN[s]; if (!q) return;
+      const d = kxy(q[0], q[1]), b = kxy(q[2], q[3]);
+      // 점이 단추 밖(단추 반폭 · 반높이쯤)에 있을 때만 점과 이음선 — 단추 밑에 반쯤 가린 점이 남지 않게
+      if (Math.abs(d[0] - b[0]) > 50 || Math.abs(d[1] - b[1]) > 24) {
+        lines += '<line x1="' + d[0].toFixed(1) + '" y1="' + d[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '"/>';
+        dots += '<circle cx="' + d[0].toFixed(1) + '" cy="' + d[1].toFixed(1) + '" r="5"/>';
+      }
+      pins += '<button type="button" class="kpin' + (s === pick ? ' on' : '') + '" data-s="' + s + '" data-name="' + name + '" aria-pressed="' + (s === pick) + '" style="' + at(b) + '">' + name + '<b></b></button>';
+    });
+    pins += '<button type="button" class="kpin all' + (!pick ? ' on' : '') + '" data-s="" data-name="전국" aria-pressed="' + !pick + '" style="' + at(kxy(130.75, 33.55)) + '">전국<b></b></button>';
+    return '<div class="kmap" id="kmapBox"><div class="kland">' + kmapSvg + '</div>'
+      + '<svg class="klines" viewBox="0 0 ' + KMAP.w + ' ' + KMAP.h + '" aria-hidden="true" focusable="false">' + lines + dots + '</svg>' + pins + '</div>';
+  }
   async function renderMap() {
     setTab('map'); bar(brandBar());
     if (!canRead()) { renderCMJoin(); return; }
     fab.hidden = false;
-    const seq = renderSeq, pick = cState.sido;
-    // 12-02 운영자 "지역 선택하는 탭이 한화면을 꽉채울정도로 많음. 그냥 드롭다운으로" → 권역별 묶음(optgroup) 드롭다운
-    const opt = (s, name) => '<option value="' + s + '" data-name="' + name + '"' + (s === pick ? ' selected' : '') + '>' + name + '</option>';
-    view.innerHTML = '<section class="pad">' + pageHead('📍', '코스 지도', '지역을 고르면 그 지역 코스')
-      + '<label class="ksel"><span>지역</span><select id="kmap" aria-label="지역 고르기">' + opt('', '전국')
-      + MAP_GROUPS.map(g => '<optgroup label="' + g[0] + '">' + g[1].map(s => opt(s, SIDO[s])).join('') + '</optgroup>').join('') + '</select></label>'
-      + '<div id="mapList"></div></section>';
+    const seq = renderSeq;
+    view.innerHTML = '<section class="pad">' + pageHead('📍', '코스 지도', '지역을 누르면 그 지역 코스') + kmapHtml(cState.sido) + '<div id="mapList"></div></section>';
     window.scrollTo(0, 0);
-    $('#kmap').addEventListener('change', ev => {
-      const s = ev.target.value;
+    if (!kmapSvg) fetch('korea-map.svg').then(r => (r.ok ? r.text() : '')).then(t => {
+      if (!/^<svg[\s>]/.test(t)) return;
+      kmapSvg = t; const land = $('#kmapBox .kland'); if (land) land.innerHTML = t;
+    }).catch(() => {});
+    $('#kmapBox').addEventListener('click', ev => {
+      const btn = ev.target.closest('.kpin'); if (!btn) return;
+      const s = btn.dataset.s;
       cState.sido = s; store.set('csido', s); cState.list = [];
+      $$('#kmapBox .kpin').forEach(b => { const on = b === btn; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
       loadMapList();
     });
     try {
       const r = await api('courseRegions');
       if (seq !== renderSeq) return;
-      $$('#kmap option').forEach(o => { const n = o.value ? r.regions[o.value] || 0 : r.total; o.textContent = o.dataset.name + ' (' + n + ')'; });
+      $$('#kmapBox .kpin').forEach(b => {
+        const n = b.dataset.s ? r.regions[b.dataset.s] || 0 : r.total;
+        b.querySelector('b').textContent = n; b.classList.toggle('z', !n);
+        b.setAttribute('aria-label', b.dataset.name + ' 코스 ' + n + '개');
+      });
     } catch (e) { if (seq !== renderSeq) return; if (readDenied(e)) { renderCMJoin(); return; } fail(e); }
     loadMapList();
   }
