@@ -226,13 +226,13 @@ try {
   const regC = (await call('GET', '/courses/regions', C.t)).data.regions.gyeonggi;
   r = await call('POST', '/blocks', C.t, { user_id: A.id });
   ok(r.status === 410, '차단은 꺼짐(12-02)');
-  // 장소 찾기(12-02): 로그인 필요 · 두 글자 이상 · 열쇠가 없거나 네이버가 안 되면 place_off / place_bad
+  // 장소 찾기(12-03 카카오 로컬): 로그인 필요 · 두 글자 이상 · 열쇠가 없거나 카카오가 안 되면 place_off / place_bad
   r = await call('GET', '/places?q=' + encodeURIComponent('박물관'), null);
   ok(r.status === 401, '장소 찾기는 로그인 필요');
   r = await call('GET', '/places?q=a', C.t);
   ok(r.data.error === 'place_short', '한 글자는 거절');
   r = await call('GET', '/places?q=' + encodeURIComponent('어린이 박물관'), C.t);
-  ok(r.data.ok ? r.data.places.every(p => p.name && !/</.test(p.name) && p.link.startsWith('https://map.naver.com/')) : ['place_off', 'place_bad'].includes(r.data.error), '장소 찾기 결과 꼴(또는 꺼짐)');
+  ok(r.data.ok ? r.data.places.every(p => p.name && !/</.test(p.name) && p.link.startsWith('https://place.map.kakao.com/')) : ['place_off', 'place_bad'].includes(r.data.error), '장소 찾기 결과 꼴(또는 꺼짐)');
   r = await call('GET', '/courses/regions', C.t);
   ok((r.data.regions.gyeonggi || 0) === regC, '지역 수 그대로');
 

@@ -49,6 +49,7 @@
 //  GET    /api/courses/regions                 시도마다 코스 수(지도 칸)
 //  POST   /api/courses {title, body, sido, area, age, when, tags, stops:[{name, link, stay, tip}]}  코스 올리기(장소 2~5곳, 지도 링크는 카카오맵 · 네이버지도만, 개인정보가 보이면 private 400, 하루 5개). gained = 이번에 오른 점수
 //  PUT    /api/courses/<id> {올리기와 같은 칸}  코스 고치기(글쓴이만, 올린 날 · 점수는 그대로)
+//  GET    /api/places?q=                       장소 찾기(카카오 로컬 키워드 검색, 가입한 아빠만, 5곳: name · addr · cat · link). 열쇠 KAKAO_LOCAL_KEY가 없으면 place_off 503
 //  GET    /api/posts/<id>                      코스도 이것으로 읽는다(course · favs · faved가 붙는다). 지우기 · 댓글 · 신고 · 차단도 질문과 같은 주소
 //                                              코스는 다른 아빠의 댓글이 달려도 글쓴이가 지울 수 있다(질문은 못 지움). 댓글 응답의 gained = 이번에 오른 점수
 //  POST   /api/favs {kind, ref, on}            즐겨찾기 켜고 끄기. kind = course(코스 번호) · guide(가이드 글 id) · dad(아빠단 id). 목록은 /api/me의 favs
@@ -363,23 +364,24 @@ const FAVN = "(SELECT COUNT(*) FROM favs f WHERE f.kind = 'course' AND f.ref = C
 const COURSE_COLS = 'p.id, p.cat, p.age, p.title, substr(p.body, 1, 140) AS preview, p.created, p.comment_count, p.views, p.course, u.nick, u.id AS uid, ' + BADGE + ', ' + FAVN;
 const stopNo = (error, at) => json({ ok: false, error, at }, 400);     // 몇 번째 장소에서 걸렸는지(at, 0부터)
 
-// 장소 찾기(12-02 운영자 "네이버 하나만으로 통일하자"): 네이버 검색 API(지역)로 장소 5곳까지. 가입한 아빠만, 한 시간 60번.
-// 네이버 개발자센터의 같은 앱(NAVER_CLIENT_ID · NAVER_CLIENT_SECRET)에 '검색' API를 더해야 돈다. 찾은 말과 결과는 저장하지 않는다
-const untag = t => String(t || '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
+// 장소 찾기(12-02 밤 운영자 "카카오로 바꿔줘" — 네이버 검색 API는 새로 신청받지 않음): 카카오 로컬 '키워드로 장소 검색'으로 5곳까지. 가입한 아빠만, 한 시간 60번.
+// 열쇠는 Pages 비밀 값 KAKAO_LOCAL_KEY(카카오디벨로퍼스 앱의 REST API 키, 그 앱의 [카카오맵] 사용 설정 ON). 찾은 말과 결과는 서버에 저장하지 않는다.
+// 카카오 운영정책: 응답의 주소 · 좌표는 저장하면 안 되고 장소 ID · URL만 저장해 카카오맵으로 보낼 수 있다 → 화면은 주소를 고를 때 보여 주기만 하고, 코스에는 장소 URL(link)만 남긴다
+const kakaoLocalBase = env => env.KAKAO_LOCAL_BASE || 'https://dapi.kakao.com';
 async function placeSearch(request, env, sp) {
   const a = await reader(request, env.DB);
   if (a.err) return a.err;
   const q = str(sp.get('q'), 60);
   if (q.length < 2) return no('place_short');
-  if (!env.NAVER_CLIENT_ID || !env.NAVER_CLIENT_SECRET) return no('place_off', 503);
+  if (!env.KAKAO_LOCAL_KEY) return no('place_off', 503);
   if (!(await allow(env.DB, 'u' + a.user.id, 'place'))) return no('limit', 429);
   try {
-    const r = await fetch(naverApiBase(env) + '/v1/search/local.json?display=5&query=' + encodeURIComponent(q), { headers: { 'X-Naver-Client-Id': env.NAVER_CLIENT_ID, 'X-Naver-Client-Secret': env.NAVER_CLIENT_SECRET } });
+    const r = await fetch(kakaoLocalBase(env) + '/v2/local/search/keyword.json?size=5&query=' + encodeURIComponent(q), { headers: { Authorization: 'KakaoAK ' + env.KAKAO_LOCAL_KEY } });
     if (!r.ok) { console.error('place', r.status); return no('place_bad', 502); }
-    const items = ((await r.json()).items || []).slice(0, 5).map(x => {
-      const name = untag(x.title).slice(0, 30), addr = untag(x.roadAddress || x.address).slice(0, 80);
-      return { name, addr, cat: untag(x.category).slice(0, 30), link: 'https://map.naver.com/p/search/' + encodeURIComponent((name + ' ' + addr).trim()) };
-    }).filter(x => x.name);
+    const items = ((await r.json()).documents || []).slice(0, 5).map(x => {
+      const link = mapLink(String(x.place_url || '').replace(/^http:/i, 'https:'));
+      return { name: str(x.place_name, 30), addr: str(x.road_address_name || x.address_name, 80), cat: str(String(x.category_name || '').split('>').pop(), 30), link: link || '' };
+    }).filter(x => x.name && x.link);
     return json({ ok: true, places: items });
   } catch (e) { console.error('place', e && e.message); return no('place_bad', 502); }
 }

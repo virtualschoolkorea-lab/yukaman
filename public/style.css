@@ -1121,6 +1121,7 @@ a.btn { text-align: center; }
 .stopbox .slink, .stopbox .stip { margin-top: 8px; font-size: 15px; }
 .stopbox .shint { display: block; margin: 5px 2px 0; font-size: 12.5px; font-weight: 700; color: var(--mute); }
 .shint .ok { color: var(--g); }
+.shint .sunlink { padding: 4px 6px; font-size: 12.5px; font-weight: 700; }
 .shint .bad, .cerr { color: #DC2626; }
 .stopbox .sstay { margin-top: 8px; gap: 6px; }
 .stopbox .sstay .chip { padding: 6px 10px; font-size: 13px; }
