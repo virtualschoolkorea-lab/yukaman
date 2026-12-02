@@ -120,7 +120,7 @@
   ];
   const INVITE_PTS = 10, INVITE_PTS_MAX = 10;     // server/app.js와 같게(11-05 운영자 "다른 아빠들을 초대하면 진급 포인트가 올라가는 제도")
   const C_CMT_MIN = 10, C_CMT_DAY = 3;            // 코스 댓글 점수: 10자 이상 · 하루 3개까지(12-02, server/app.js와 같게)
-  const rankLevel = (pts, days) => { let i = 0; while (RANKS[i + 1] && pts >= RANKS[i + 1].at && days >= RANKS[i + 1].days) i++; return i; };
+  const rankLevel = (pts) => { let i = 0; while (RANKS[i + 1] && pts >= RANKS[i + 1].at) i++; return i; };   // 12-02 진급은 점수만
   const serviceDays = t => Math.max(0, Math.floor((Date.now() - new Date(t).getTime()) / 86400000)) || 0;
   // 계급장 그림: 그런 이모지가 없어 직접 그렸다. 작대기 1~4개(이병~병장) · 얼룩무늬(예비군복) · 노란 바탕 삼각형(민방위)
   const RANK_CAMO = [['M2 5c2-2 5-2 6 0s-1 4-3 4-4-2-3-4z', '#2E3A22'], ['M11 3c2-1 5 0 6 2s-2 3-4 3-3-4-2-5z', '#B3A574'], ['M4 13c2-2 5-1 6 1s-1 4-3 4-4-3-3-5z', '#B3A574'], ['M12 11c2-1 5 0 6 2s-1 4-3 4-4-5-3-6z', '#2E3A22']];
@@ -226,7 +226,7 @@
   const canRead = canWrite;   // 커뮤니티 읽기 자격은 쓰기와 같다
   const pub = u => ({ id: u.id, nick: u.nick, created: u.created, verified: !!u.verified, role: 'user', how: u.how || '', blocked: false, terms: true });
   // 차단 단추를 보일지: 나와 운영·자료실 계정의 글에는 없다(서버 blockUser와 같게)
-  const canBlock = x => me && x.uid !== me.id && canWrite() && x.badge !== 'admin' && x.badge !== 'official';
+  const canBlock = x => false;   // 12-02 운영자 "차단 기능도 빼줘"(옛 조건: 나 · 운영 계정 아님 · 글쓰기 가능)
   // 초대 링크(#/join/코드)의 코드는 이 기기에 남겨 둔다 — 주소가 #/me로 바뀌거나 새로고침해도 사라지지 않게(11-04 검수 6). 쓰이면 지운다.
   let pendingInvite = store.get('invite', '');
   let invitePrompted = false;          // 이번에 열어 둔 동안 초대 시트를 한 번만 자동으로 띄운다("둘러보기"를 눌렀는데 MY마다 다시 뜨지 않게)
@@ -333,12 +333,9 @@
       const fq = {}, fc = {};
       cs.filter(c => c.user_id === uid && byId[c.post_id].user_id !== uid && (!isC(byId[c.post_id]) || len(c.body) >= C_CMT_MIN)).forEach(c => { const f = isC(byId[c.post_id]) ? fc : fq; if (!f[c.post_id] || c.created < f[c.post_id]) f[c.post_id] = c.created; });
       const favGot = (d.favs || []).filter(f => f.kind === 'course' && f.user_id !== uid && !this.u(f.user_id).blocked && byId[+f.ref] && isC(byId[+f.ref]) && byId[+f.ref].user_id === uid).length;
-      return 3 * sumMin(perDay(live.filter(p => p.user_id === uid && !isC(p)).map(p => p.created)), 2)
-        + 2 * sumMin(perDay(Object.values(fq)), 5)
-        + new Set(cs.filter(c => c.user_id !== uid && byId[c.post_id].user_id === uid && !isC(byId[c.post_id])).map(c => c.post_id + ':' + c.user_id)).size
+      return 0   // 12-02 옛 질문 점수 뺌
         + 3 * new Set(live.filter(p => p.user_id === uid && isC(p)).map(p => kst(p.created))).size
-        + 2 * favGot
-        + sumMin(perDay(Object.values(fc)), C_CMT_DAY);
+        + 2 * favGot;   // 12-02 코스 댓글 점수 뺌
     },
     rank(uid) { return rankLevel(this.points(uid), serviceDays(this.u(uid).created)); },
     card(p) { const d = this.db; return { id: p.id, cat: p.cat, age: p.age || '', title: p.title, preview: p.body.slice(0, 140), created: p.created, comments: d.comments.filter(c => c.post_id === p.id && !c.deleted).length, nick: this.u(p.user_id).nick, uid: p.user_id, badge: this.badge(p.user_id), rank: this.rank(p.user_id) }; },
@@ -2069,19 +2066,19 @@
   function rankBox(r) {
     const lv = r.rank, cur = RANKS[lv], next = cur && RANKS[lv + 1], pts = r.points || 0, days = r.days || 0, ref = r.ref, req = rankReq;
     const head = cur
-      ? '<div class="rkhead">' + rankMark(lv) + '<div class="tx"><b>' + cur.name + '</b><small>' + cur.line + '</small></div><span class="rkpt">' + pts + '점<small>복무 ' + days + '일</small></span></div>'
-        + (next ? '<p class="rknext rkgoal">' + next.name + ' 진급 조건</p>' + req('점수', pts, next.at, '점') + req('복무', days, next.days, '일') : '<p class="rknext">최고 계급입니다.</p>')
+      ? '<div class="rkhead">' + rankMark(lv) + '<div class="tx"><b>' + cur.name + '</b><small>' + cur.line + '</small></div><span class="rkpt">' + pts + '점</span></div>'
+        + (next ? '<p class="rknext rkgoal">' + next.name + ' 진급 조건</p>' + req('점수', pts, next.at, '점') : '<p class="rknext">최고 계급입니다.</p>')
       : '<p class="rknext" style="margin-top:0">운영 계정은 계급 없이 표시.</p>';
     return '<section class="rkbox" id="rankBox">' + head
-      + '<ol class="rkladder">' + RANKS.map((x, i) => '<li class="' + (i === lv ? 'me' : cur && i < lv ? 'done' : 'todo') + '"' + (i === lv ? ' aria-current="true"' : '') + '>' + (i === lv ? '<em>나</em>' : '') + rankMark(i) + '<b>' + x.name + '</b><small>' + x.at + '점</small><small>' + (x.days ? x.days + '일' : '입대') + '</small></li>').join('') + '</ol>'
+      + '<ol class="rkladder">' + RANKS.map((x, i) => '<li class="' + (i === lv ? 'me' : cur && i < lv ? 'done' : 'todo') + '"' + (i === lv ? ' aria-current="true"' : '') + '>' + (i === lv ? '<em>나</em>' : '') + rankMark(i) + '<b>' + x.name + '</b><small>' + x.at + '점</small></li>').join('') + '</ol>'
       // 초대 링크와 외출증은 접어 둔다(11-12 운영 방향). FOLD_EXTRA를 false로 하면 다시 보인다
       + (ref && !FOLD_EXTRA ? '<div class="rkinv"><div class="tx"><b>후임 데려오기</b><small>초대한 아빠가 글이나 댓글을 쓰면 <b>' + INVITE_PTS + '점</b></small>' + (ref.joined ? '<small>들어온 후임 ' + ref.joined + '명 · 점수 인정 ' + Math.min(ref.counted, INVITE_PTS_MAX) + '명</small>' : '') + '</div><button type="button" class="btn primary small" id="refBtn" data-code="' + esc(ref.code) + '">초대하기</button></div>' : '')
       + (FOLD_EXTRA ? '' : cur && cur.pass ? '<button type="button" class="btn line passbtn" id="passBtn">아내에게 보낼 외출증 받기 (' + cur.pass + ')</button>' : cur ? '<p class="rknext" style="margin-top:12px">일병이 되면 아내에게 보낼 외출증 발급</p>' : '<button type="button" class="btn line passbtn" id="passBtn">외출증 미리 보기 (상병 예시)</button>')
-      + '<details class="rkhow"><summary>진급 규칙과 점수 얻는 법</summary><ul><li>진급은 점수와 복무 기간을 <b>둘 다</b> 채워야 함</li>'
+      + '<details class="rkhow"><summary>진급 규칙과 점수 얻는 법</summary><ul><li>점수가 차면 진급</li>'
       + (FOLD_EXTRA ? '' : '<li>아빠 초대 <b>' + INVITE_PTS + '점</b> (그 아빠가 글이나 댓글을 쓰면, ' + INVITE_PTS_MAX + '명까지)</li>')
       // 코스 지도판의 점수(12-02 운영자 "계급도 코스를 얼마나 많이 올렸느냐에 따라 … 반응? 댓글?" → 창의 안에서 '다녀왔어요'만 뺌). 예전 질문 · 답 점수는 그대로 남는다
       // 12-02 계급 점검: 댓글 점수는 10자 이상 · 하루 3개까지, 이용이 제한된 계정의 ☆는 빠짐
-      + (CM ? '<li>코스 올리기 <b>3점</b> (하루 1개까지)</li><li>내 코스를 다른 아빠가 ☆ 즐겨찾기 <b>2점</b> (아빠마다 1번)</li><li>다른 아빠 코스에 ' + C_CMT_MIN + '자 이상 댓글 <b>1점</b> (코스마다 1번, 하루 ' + C_CMT_DAY + '개까지)</li><li>코스를 고쳐도 점수는 그대로</li><li>지운 코스 · 댓글, ☆를 끈 것은 빠짐</li><li>예전 질문 · 답 점수는 그대로</li>'
+      + (CM ? '<li>코스 올리기 <b>3점</b> (하루 1개까지)</li><li>내 코스를 다른 아빠가 ☆ 즐겨찾기 <b>2점</b> (아빠마다 1번)</li><li>코스를 고쳐도 점수는 그대로</li><li>지운 코스, ☆를 끈 것은 빠짐</li>'
         : '<li>질문하기 <b>3점</b> (하루 2개까지)</li><li>다른 아빠 질문에 답 <b>2점</b> (질문마다 1번, 하루 5개까지)</li><li>내 질문에 다른 아빠 답 <b>1점</b> (질문마다 사람당 1번)</li><li>지운 질문·답은 빠짐</li>')
       + (FOLD_EXTRA ? '' : '<li>외출증: 일병 <b>30분</b> · 상병 <b>1시간</b> · 병장 <b>2시간</b> · 예비군 <b>반나절</b> · 민방위 <b>하루</b></li>') + '</ul></details></section>';
   }
@@ -2234,7 +2231,8 @@
       + '<div class="two" style="margin-top:10px"><button type="button" class="btn line small" id="logoutBtn">이 기기 로그아웃</button>' + (me && me.role === 'admin' ? '' : '<button type="button" class="btn line small danger" id="quitBtn">탈퇴하기</button>') + '</div></div>';
   }
   function blocksBox(r) {
-    const list = r.blocks || [];
+    const list = [];   // 12-02 차단 기능 뺌: MY의 차단 목록도 그리지 않는다
+    if (!list.length) return '';
     return '<div class="about" id="blockBox"><b>차단한 아빠 ' + list.length + '</b>'
       + (list.length ? list.map(x => '<div class="irow"><span class="bnick">' + esc(x.nick) + '</span><button type="button" class="edit" data-unblock="' + x.id + '">풀기</button></div>').join('') : '<p class="sm">질문이나 답의 차단 단추로 내 화면에서 숨기기 가능.</p>') + '</div>';
   }
@@ -2872,7 +2870,7 @@
     fab.hidden = false;
     const seq = renderSeq, sido = cState.sido, age = currentAge();
     view.innerHTML = '<section class="pad">' + (mode === 'local' ? mockBadge() : '')
-      + pageHead('🧭', '이번 주말 어디 갈까', (sido ? SIDO[sido] + ' · ' : '') + '아빠들이 다녀온 코스', '<a class="edit" href="#/map">' + (sido ? '지역 바꾸기' : '지역 고르기') + '</a>')
+      + pageHead('🧭', '주말N아빠랑', (sido ? SIDO[sido] + ' · ' : '') + '아빠들이 다녀온 코스', '<a class="edit" href="#/map">' + (sido ? '지역 바꾸기' : '지역 고르기') + '</a>')
       + '<div class="chips" data-keep="chome">'
       + (sido ? '<a class="chip" href="#/courses" data-cf="sido:' + sido + '"><span class="e">📍</span>' + SIDO[sido] + ' 전체</a>' : '<a class="chip" href="#/map"><span class="e">📍</span>지역 고르기</a>')
       + (AGE[age] ? '<a class="chip" href="#/courses" data-cf="age:' + age + '"><span class="e">👶</span>' + esc(AGE[age].name) + '</a>' : '')
@@ -2909,7 +2907,7 @@
     const reuse = cState.keep && cState.list.length > 0;
     cState.keep = false;
     if (!reuse) { cState.list = []; cState.next = null; }
-    view.innerHTML = '<section class="pad">' + pageHead('🗺️', '아빠 코스', '아이랑 다녀온 곳, 코스로')
+    view.innerHTML = '<section class="pad">' + pageHead('🗺️', '아빠의 코스', '아이랑 다녀온 곳, 코스로')
       + '<div class="findrow"><label class="agesel"><select id="cSido" aria-label="지역으로 거르기"><option value="">전국</option>' + SIDO_LIST.map(x => '<option value="' + x[0] + '"' + (x[0] === cState.sido ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label>'
       + '<label class="agesel"><select id="cAge" aria-label="아이 나이로 거르기"><option value="">전체 나이</option>' + AGES.map(x => '<option value="' + x.key + '"' + (x.key === cState.age ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label></div>'
       + '<div class="chips" id="cTags" data-keep="ctags"><button type="button" class="chip' + (!cState.tag ? ' on' : '') + '" data-t="">전체</button>' + C_TAGS.map(t => '<button type="button" class="chip' + (cState.tag === t.key ? ' on' : '') + '" data-t="' + t.key + '"><span class="e">' + t.e + '</span>' + esc(t.name) + '</button>').join('') + '</div>'
@@ -2964,25 +2962,23 @@
     if (!canRead()) { renderCMJoin(); return; }
     fab.hidden = false;
     const seq = renderSeq, pick = cState.sido;
-    const kt = (s, name) => '<button type="button" class="kt' + (s === pick ? ' on' : '') + '" data-s="' + s + '" aria-pressed="' + (s === pick) + '"><b>' + name + '</b><i data-n="' + (s || 'all') + '"></i></button>';
+    // 12-02 운영자 "지역 선택하는 탭이 한화면을 꽉채울정도로 많음. 그냥 드롭다운으로" → 권역별 묶음(optgroup) 드롭다운
+    const opt = (s, name) => '<option value="' + s + '" data-name="' + name + '"' + (s === pick ? ' selected' : '') + '>' + name + '</option>';
     view.innerHTML = '<section class="pad">' + pageHead('📍', '코스 지도', '지역을 고르면 그 지역 코스')
-      + '<div class="kmap" id="kmap" role="group" aria-label="지역 고르기">'
-      + '<div class="krow"><span class="kg">전체</span><div class="kts">' + kt('', '전국') + '</div></div>'
-      + MAP_GROUPS.map(g => '<div class="krow"><span class="kg">' + g[0] + '</span><div class="kts">' + g[1].map(s => kt(s, SIDO[s])).join('') + '</div></div>').join('') + '</div>'
-      + '<p class="cnote">숫자는 올라온 코스 수. 장소마다 카카오맵 · 네이버지도로 가는 단추는 코스 안에.</p>'
+      + '<label class="ksel"><span>지역</span><select id="kmap" aria-label="지역 고르기">' + opt('', '전국')
+      + MAP_GROUPS.map(g => '<optgroup label="' + g[0] + '">' + g[1].map(s => opt(s, SIDO[s])).join('') + '</optgroup>').join('') + '</select></label>'
+      + '<p class="cnote">괄호 숫자는 올라온 코스 수. 장소마다 카카오맵 · 네이버지도로 가는 단추는 코스 안에.</p>'
       + '<div id="mapList"></div></section>';
     window.scrollTo(0, 0);
-    $('#kmap').addEventListener('click', ev => {
-      const b = ev.target.closest('[data-s]'); if (!b) return;
-      const s = b.dataset.s;
+    $('#kmap').addEventListener('change', ev => {
+      const s = ev.target.value;
       cState.sido = s; store.set('csido', s); cState.list = [];
-      $$('#kmap .kt').forEach(x => { const on = x.dataset.s === s; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
       loadMapList();
     });
     try {
       const r = await api('courseRegions');
       if (seq !== renderSeq) return;
-      $$('#kmap [data-n]').forEach(i => { const n = i.dataset.n === 'all' ? r.total : r.regions[i.dataset.n] || 0; i.textContent = n; i.parentNode.classList.toggle('zero', !n); });
+      $$('#kmap option').forEach(o => { const n = o.value ? r.regions[o.value] || 0 : r.total; o.textContent = o.dataset.name + ' (' + n + ')'; });
     } catch (e) { if (seq !== renderSeq) return; if (readDenied(e)) { renderCMJoin(); return; } fail(e); }
     loadMapList();
   }
@@ -3435,7 +3431,7 @@
     const lv = r.rank, cur = RANKS[lv]; if (!cur) return '';
     const next = RANKS[lv + 1], pts = r.points || 0, days = r.days || 0, ref = r.ref;
     return '<section class="rkbox"><div class="rkhead">' + rankMark(lv) + '<div class="tx"><b>' + cur.name + '</b><small>' + cur.line + '</small></div></div>'
-      + (next ? '<p class="rknext rkgoal">' + next.name + ' 진급 조건</p>' + rankReq('점수', pts, next.at, '점') + rankReq('복무', days, next.days, '일') : '<p class="rknext">최고 계급입니다.</p>')
+      + (next ? '<p class="rknext rkgoal">' + next.name + ' 진급 조건</p>' + rankReq('점수', pts, next.at, '점') : '<p class="rknext">최고 계급입니다.</p>')
       + (ref && !FOLD_EXTRA ? '<div class="rkinv"><div class="tx"><b>후임 데려오기</b><small>초대한 아빠가 글이나 댓글을 쓰면 <b>' + INVITE_PTS + '점</b></small></div><button type="button" class="btn primary small" data-ref="' + esc(ref.code) + '">초대하기</button></div>' : '') + '</section>';
   };
   function paintRailRank() { const b = $('#railRank'); if (b && shell.me) b.innerHTML = railRank(shell.me); }

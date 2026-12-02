@@ -180,7 +180,8 @@ export async function handleApi(request, env) {
     if (seg[0] === 'reports' && !seg[1] && m === 'POST') return report(request, env);
     if (seg[0] === 'me' && seg[1] === 'seen' && !seg[2] && m === 'POST') return seenComments(request, env);
     if (seg[0] === 'me' && seg[1] === 'terms' && !seg[2] && m === 'POST') return agreeTerms(request, env);
-    if (seg[0] === 'blocks' && !seg[1] && m === 'POST') return blockUser(request, env);
+    // 12-02 운영자 "차단 기능도 빼줘" → 새 차단은 받지 않고, 남은 차단 줄은 거르기에 쓰지 않는다(WHERE 0)
+  if (seg[0] === 'blocks' && !seg[1] && m === 'POST') return json({ ok: false, error: 'block_off' }, 410);
     if (seg[0] === 'blocks' && isId(seg[1]) && !seg[2] && m === 'DELETE') return unblockUser(request, env, +seg[1]);
     if (seg[0] === 'login' && seg[1] === 'review' && !seg[2] && m === 'POST') return reviewLogin(request, env);
     if (seg[0] === 'kakao' && seg[1] === 'unlink' && !seg[2] && (m === 'GET' || m === 'POST')) return kakaoUnlinked(request, env);
@@ -269,7 +270,8 @@ const pubUser = u => ({ id: u.id, nick: u.nick, created: u.created, verified: u.
 const RANK_AT = [0, 20, 60, 150, 400, 1000];
 const RANK_DAYS = [0, 7, 30, 90, 180, 365];
 const INVITE_PTS = 10, INVITE_PTS_MAX = 10;           // 아빠 초대: 1명 10점, 10명까지(11-05 휴먼쌤 "다른 아빠들을 초대하면 진급 포인트가 올라가는 제도")
-const rankOf = (pts, days) => { let i = 0; while (i + 1 < RANK_AT.length && pts >= RANK_AT[i + 1] && days >= RANK_DAYS[i + 1]) i++; return i; };
+// 12-02 운영자 "진급은 점수와 복무 기간을 둘 다 … 이게 좀 어렵고" → 진급은 점수만 본다(RANK_DAYS는 쓰지 않음)
+const rankOf = (pts) => { let i = 0; while (i + 1 < RANK_AT.length && pts >= RANK_AT[i + 1]) i++; return i; };
 const serviceDays = created => Math.max(0, Math.floor((Date.now() - Date.parse(created)) / 86400000)) || 0;
 // 초대 점수를 주는 후임: 인증됐고, 막히지 않았고, 글이나 댓글이 하나라도 남아 있는 사람. 가입만 하고 아무것도 안 쓴 계정으로 점수를 벌지 못하게 한다
 const INVITE_ACTIVE = "f.verified = 1 AND f.blocked = 0 AND f.role = 'user' AND (EXISTS (SELECT 1 FROM posts p WHERE p.user_id = f.id AND p.deleted IS NULL) OR EXISTS (SELECT 1 FROM comments c WHERE c.user_id = f.id AND c.deleted IS NULL))";
@@ -279,12 +281,10 @@ const INVITE_ACTIVE = "f.verified = 1 AND f.blocked = 0 AND f.role = 'user' AND 
 //   같은 날 운영자 "특히 계급제도 관련해서는 더 꼼꼼히" 점검으로 고침: 댓글 점수는 10자 이상 댓글만 · 하루 3개까지(5 → 3, 댓글만으로 코스 올리기보다 빨리 오르지 않게) · 이용이 제한된 계정이 단 ☆는 세지 않음
 //  후임 10점(10명까지)
 const C_CMT_MIN = 10, C_CMT_DAY = 3;                  // public/app.js C_CMT_MIN · C_CMT_DAY와 같게
-const POINTS = "3 * COALESCE((SELECT SUM(MIN(n, 2)) FROM (SELECT COUNT(*) AS n FROM posts WHERE user_id = u.id AND deleted IS NULL AND cat != 'course' GROUP BY date(created, '+9 hours'))), 0)"
-  + " + 2 * COALESCE((SELECT SUM(MIN(n, 5)) FROM (SELECT COUNT(*) AS n FROM (SELECT MIN(c.created) AS first FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.user_id = u.id AND p.user_id != u.id AND p.cat != 'course' AND c.deleted IS NULL AND p.deleted IS NULL GROUP BY c.post_id) GROUP BY date(first, '+9 hours'))), 0)"
-  + " + (SELECT COUNT(*) FROM (SELECT DISTINCT c.post_id, c.user_id FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.user_id = u.id AND p.cat != 'course' AND c.user_id != u.id AND c.deleted IS NULL AND p.deleted IS NULL))"
+// 12-02 운영자 "빼주고" → 옛 질문게시판 점수(질문 3 · 답 2 · 받은 답 1)도 뺌. 코스와 ☆와 후임만
+const POINTS = "0"
   + " + 3 * (SELECT COUNT(DISTINCT date(created, '+9 hours')) FROM posts WHERE user_id = u.id AND deleted IS NULL AND cat = 'course')"
-  + " + 2 * (SELECT COUNT(*) FROM favs f JOIN posts p ON f.kind = 'course' AND f.ref = CAST(p.id AS TEXT) JOIN users fu ON fu.id = f.user_id AND fu.blocked = 0 WHERE p.user_id = u.id AND p.cat = 'course' AND p.deleted IS NULL AND f.user_id != u.id)"
-  + " + COALESCE((SELECT SUM(MIN(n, " + C_CMT_DAY + ")) FROM (SELECT COUNT(*) AS n FROM (SELECT MIN(c.created) AS first FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.user_id = u.id AND p.user_id != u.id AND p.cat = 'course' AND c.deleted IS NULL AND p.deleted IS NULL AND length(c.body) >= " + C_CMT_MIN + " GROUP BY c.post_id) GROUP BY date(first, '+9 hours'))), 0)"
+  + " + 2 * (SELECT COUNT(*) FROM favs f JOIN posts p ON f.kind = 'course' AND f.ref = CAST(p.id AS TEXT) JOIN users fu ON fu.id = f.user_id AND fu.blocked = 0 WHERE p.user_id = u.id AND p.cat = 'course' AND p.deleted IS NULL AND f.user_id != u.id)"  // 12-02 운영자 "댓글은 점수 빼줘" → 코스 댓글 점수 없음
   + ' + ' + INVITE_PTS + ' * MIN(' + INVITE_PTS_MAX + ', (SELECT COUNT(*) FROM users f WHERE f.invited_by = u.id AND ' + INVITE_ACTIVE + '))';
 async function ranksOf(db, uids) {
   const ids = Array.from(new Set(uids));
@@ -302,7 +302,7 @@ async function listPosts(request, env, sp) {
   const cat = str(sp.get('cat'), 20), age = str(sp.get('age'), 10), q = str(sp.get('q'), 60), before = +sp.get('before') || 0;
   const limit = Math.min(Math.max(+sp.get('limit') || LIM.list, 1), LIM.listMax);
   // 자료실 계정 글은 가이드 Q&A·정보에 있으니 커뮤니티 목록·검색에는 아빠들 글만(검수 15). 코스(12-02)는 /api/courses에서만
-  const where = ['p.deleted IS NULL', "u.role != 'official'", "p.cat != 'course'", 'p.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE user_id = ?)'], args = [a.user.id];
+  const where = ['p.deleted IS NULL', "u.role != 'official'", "p.cat != 'course'", 'p.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE 0 AND user_id = ?)'], args = [a.user.id];
   if (cat && CATS.includes(cat)) { where.push('p.cat = ?'); args.push(cat); }
   if (age && AGES.includes(age)) { where.push('p.age = ?'); args.push(age); }
   // sort=views: 많이 본 질문(11-13 홈). 한 번이라도 열린 글만, 다음 쪽 없이 limit개만
@@ -345,7 +345,7 @@ async function hotPosts(request, env) {
   const since = new Date(Date.now() - HOT_DAYS * 86400000).toISOString();
   const rs = await env.DB.prepare('SELECT * FROM (SELECT p.id, p.cat, p.age, p.title, substr(p.body, 1, 140) AS preview, p.created, p.comment_count, u.nick, u.id AS uid, ' + BADGE + ', '
     + '(SELECT COUNT(DISTINCT c.user_id) FROM comments c WHERE c.post_id = p.id AND c.deleted IS NULL AND c.user_id != p.user_id AND c.created > ?1) AS heat '
-    + "FROM posts p JOIN users u ON u.id = p.user_id WHERE p.deleted IS NULL AND u.role != 'official' AND p.cat != 'course' AND p.comment_count >= ?2 AND p.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE user_id = ?4)) WHERE heat >= ?2 ORDER BY heat DESC, comment_count DESC, id DESC LIMIT ?3")
+    + "FROM posts p JOIN users u ON u.id = p.user_id WHERE p.deleted IS NULL AND u.role != 'official' AND p.cat != 'course' AND p.comment_count >= ?2 AND p.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE 0 AND user_id = ?4)) WHERE heat >= ?2 ORDER BY heat DESC, comment_count DESC, id DESC LIMIT ?3")
     .bind(since, HOT_MIN, HOT_MAX, a.user.id).all();
   return json({ ok: true, posts: (rs.results || []).map(rowPost) });
 }
@@ -373,7 +373,7 @@ async function listCourses(request, env, sp) {
   const sido = str(sp.get('sido'), 12), age = str(sp.get('age'), 10), tag = str(sp.get('tag'), 12), q = str(sp.get('q'), 60), before = +sp.get('before') || 0;
   const limit = Math.min(Math.max(+sp.get('limit') || LIM.list, 1), LIM.listMax);
   const byFav = sp.get('sort') === 'fav';      // 즐겨찾기 많은 코스(홈). 1번 이상 받은 것만, 다음 쪽 없이
-  const where = ["p.cat = 'course'", 'p.deleted IS NULL', 'p.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE user_id = ?)'], args = [a.user.id];
+  const where = ["p.cat = 'course'", 'p.deleted IS NULL', 'p.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE 0 AND user_id = ?)'], args = [a.user.id];
   if (sido && SIDOS.includes(sido)) { where.push("json_extract(p.course, '$.sido') = ?"); args.push(sido); }
   if (age && AGES.includes(age)) { where.push('p.age = ?'); args.push(age); }
   if (tag && C_TAGS.includes(tag)) { where.push("EXISTS (SELECT 1 FROM json_each(p.course, '$.tags') WHERE value = ?)"); args.push(tag); }
@@ -396,7 +396,7 @@ async function listCourses(request, env, sp) {
 async function courseRegions(request, env) {
   const a = await reader(request, env.DB);
   if (a.err) return a.err;
-  const rs = await env.DB.prepare("SELECT json_extract(course, '$.sido') AS sido, COUNT(*) AS n FROM posts WHERE cat = 'course' AND deleted IS NULL AND user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE user_id = ?1) GROUP BY sido").bind(a.user.id).all();
+  const rs = await env.DB.prepare("SELECT json_extract(course, '$.sido') AS sido, COUNT(*) AS n FROM posts WHERE cat = 'course' AND deleted IS NULL AND user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE 0 AND user_id = ?1) GROUP BY sido").bind(a.user.id).all();
   const regions = {};
   (rs.results || []).forEach(r => { if (SIDOS.includes(r.sido)) regions[r.sido] = r.n; });
   return json({ ok: true, regions, total: Object.values(regions).reduce((s, n) => s + n, 0) });
@@ -508,7 +508,7 @@ async function getPost(request, env, id, sp) {
     + "EXISTS (SELECT 1 FROM favs f WHERE f.kind = 'course' AND f.ref = CAST(p.id AS TEXT) AND f.user_id = ?2) AS faved "
     + 'FROM posts p JOIN users u ON u.id = p.user_id WHERE p.id = ?1 AND p.deleted IS NULL').bind(id, a.user.id).first();
   if (!p) return no('not_found', 404);
-  if (await db.prepare('SELECT 1 AS x FROM user_blocks WHERE user_id = ?1 AND blocked_id = ?2').bind(a.user.id, p.uid).first()) return no('user_blocked', 403);
+  if (await db.prepare('SELECT 1 AS x FROM user_blocks WHERE 0 AND user_id = ?1 AND blocked_id = ?2').bind(a.user.id, p.uid).first()) return no('user_blocked', 403);
   // 조회수(11-13): 글쓴이가 아닌 회원이 그 기기에서 처음 열 때(화면이 v=1을 붙인다)만 올린다. 스크립트로 되풀이해도 같은 회원 · 같은 질문은 하루 한 번.
   // 그 확인에는 회원 번호와 질문 번호를 알아볼 수 없게 바꾼 값만 acts에 하루 두고(이틀 안에 지움), 질문에는 숫자만 남는다
   if (sp && sp.get('v') === '1' && p.uid !== a.user.id) {
@@ -516,7 +516,7 @@ async function getPost(request, env, id, sp) {
     if (await allow(db, vk, 'view')) { await db.prepare('UPDATE posts SET views = views + 1 WHERE id = ?1').bind(id).run(); p.views = (p.views || 0) + 1; }
   }
   const cs = await db.prepare('SELECT c.id, c.body, c.created, u.nick, u.id AS uid, ' + BADGE + ' FROM comments c JOIN users u ON u.id = c.user_id '
-    + 'WHERE c.post_id = ?1 AND c.deleted IS NULL AND c.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE user_id = ?2) ORDER BY c.id').bind(id, a.user.id).all();
+    + 'WHERE c.post_id = ?1 AND c.deleted IS NULL AND c.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE 0 AND user_id = ?2) ORDER BY c.id').bind(id, a.user.id).all();
   const list = cs.results || [];
   const ranks = await ranksOf(db, [p.uid].concat(list.map(c => c.uid)));
   return json({ ok: true,
@@ -685,7 +685,7 @@ async function agreeTerms(request, env) {
 }
 
 // 내 글에 새 댓글이 달렸는지(검수 22): 마지막으로 본 시각 뒤에 남이 단 댓글 수. 차단한 사람의 댓글은 세지 않는다
-const NOT_BLOCKED = ' AND c.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE user_id = ?1)';
+const NOT_BLOCKED = ' AND c.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE 0 AND user_id = ?1)';
 async function newCommentCount(db, user) {
   const r = await db.prepare('SELECT COUNT(*) AS n FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.user_id = ?1 AND c.user_id != ?1 AND c.deleted IS NULL AND p.deleted IS NULL AND c.created > ?2' + NOT_BLOCKED)
     .bind(user.id, user.comments_seen || '').first();
@@ -1213,7 +1213,7 @@ async function me(request, env) {
     db.prepare('SELECT ' + COURSE_COLS + " FROM posts p JOIN users u ON u.id = p.user_id WHERE p.user_id = ?1 AND p.cat = 'course' AND p.deleted IS NULL ORDER BY p.id DESC LIMIT 100").bind(uid),
     db.prepare("SELECT kind, ref FROM favs WHERE user_id = ?1 AND kind != 'course' ORDER BY created DESC LIMIT 300").bind(uid),
     db.prepare('SELECT ' + COURSE_COLS + " FROM favs f JOIN posts p ON f.kind = 'course' AND f.ref = CAST(p.id AS TEXT) JOIN users u ON u.id = p.user_id "
-      + "WHERE f.user_id = ?1 AND p.cat = 'course' AND p.deleted IS NULL AND p.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE user_id = ?1) ORDER BY f.created DESC LIMIT 200").bind(uid),
+      + "WHERE f.user_id = ?1 AND p.cat = 'course' AND p.deleted IS NULL AND p.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE 0 AND user_id = ?1) ORDER BY f.created DESC LIMIT 200").bind(uid),
     db.prepare('UPDATE users SET last_seen = ?1 WHERE id = ?2').bind(nowIso(), uid)
   ]);
   const invites = a.user.verified === 1 ? await myInvites(db, uid) : [];

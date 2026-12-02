@@ -394,7 +394,7 @@ await call('DELETE', `/posts/${hid}`, ADMIN);
 r = await call('GET', '/posts/hot', H1);
 ok(!r.data.posts.find(p => p.id === hid), '지운 글은 안 뜸');
 
-// 계급: 글 3점(하루 2개까지) · 남의 글 댓글 2점(글마다 1번, 하루 5개까지) · 내 글에 남이 단 댓글 1점(글마다 사람당 1번) · 후임 10점(10명까지). 지운 것은 빠진다. 진급은 점수와 복무일을 둘 다
+// 계급(12-02): 질문 · 답 점수는 없음(0), 후임 10점(10명까지)은 그대로, 진급은 점수만. 코스 점수는 course-test
 const R1 = rnd(), R2 = rnd(), R3 = rnd();
 const rids = {};
 for (const [t, nm] of [[R1, '계급하'], [R2, '계급둘'], [R3, '계급셋']]) {
@@ -407,23 +407,23 @@ assert.deepStrictEqual(await pts(R1), [0, 0]); n++;      // 입대: 이병 0점
 r = await call('POST', '/posts', R1, { cat: 'etc', title: '계급 글 하나', body: '내용입니다' });
 const rp1 = r.data.id;
 ok(r.data.post.rank === 0, '글 하나로는 아직 이병');
-assert.deepStrictEqual(await pts(R1), [3, 0]); n++;
+assert.deepStrictEqual(await pts(R1), [0, 0]); n++;
 const rp2 = (await call('POST', '/posts', R1, { cat: 'etc', title: '계급 글 둘', body: '내용입니다' })).data.id;
 await call('POST', '/posts', R1, { cat: 'etc', title: '계급 글 셋', body: '내용입니다' });
-assert.deepStrictEqual(await pts(R1), [6, 0], '글은 하루 2개까지'); n++;
+assert.deepStrictEqual(await pts(R1), [0, 0], '글은 하루 2개까지'); n++;
 await call('POST', `/posts/${rp1}/comments`, R1, { body: '내 글에 내 댓글' });
-assert.deepStrictEqual(await pts(R1), [6, 0], '내 글에 내 댓글은 0점'); n++;
+assert.deepStrictEqual(await pts(R1), [0, 0], '내 글에 내 댓글은 0점'); n++;
 r = await call('POST', `/posts/${rp1}/comments`, R2, { body: '첫 댓글' });
 const rc1 = r.data.comment.id;
 ok(r.data.comment.rank === 0, '댓글 응답에 계급');
 await call('POST', `/posts/${rp1}/comments`, R2, { body: '같은 글 또' });
-assert.deepStrictEqual(await pts(R2), [2, 0], '같은 글 댓글은 2점 한 번'); n++;
-assert.deepStrictEqual(await pts(R1), [7, 0], '내 글에 남의 댓글 1점, 같은 사람은 한 번'); n++;
+assert.deepStrictEqual(await pts(R2), [0, 0], '같은 글 댓글은 2점 한 번'); n++;
+assert.deepStrictEqual(await pts(R1), [0, 0], '내 글에 남의 댓글 1점, 같은 사람은 한 번'); n++;
 await call('POST', `/posts/${rp2}/comments`, R2, { body: '다른 글' });
 await call('POST', `/posts/${rp1}/comments`, R3, { body: '다른 사람' });
 await call('POST', `/posts/${rp2}/comments`, R3, { body: '다른 사람' });
-assert.deepStrictEqual(await pts(R1), [10, 0], '10점이어도 복무 전이면 이병'); n++;
-assert.deepStrictEqual(await pts(R2), [4, 0]); n++;
+assert.deepStrictEqual(await pts(R1), [0, 0], '10점이면 이병'); n++;
+assert.deepStrictEqual(await pts(R2), [0, 0]); n++;
 // 복무일은 시험 DB의 가입 시각을 앞당겨 만든다(서버에 시험용 뒷문을 두지 않으려고)
 const backdate = (uid, days) => localSql(`UPDATE users SET created = '${new Date(Date.now() - days * 86400000 - 60000).toISOString()}' WHERE id = ${uid}`);
 backdate(rids[R1], 7);
@@ -440,19 +440,19 @@ const rpFill = [];
 for (const w of ['넷', '다섯', '여섯']) rpFill.push((await call('POST', '/posts', R1, { cat: 'etc', title: '계급 글 ' + w, body: '내용입니다' })).data.id);   // 글은 오늘 2개까지라 글 점수는 그대로
 for (const t of [R2, R3, R4, R5]) await call('POST', `/posts/${rpFill[0]}/comments`, t, { body: '댓글입니다' });     // 4점
 for (const t of [R4, R5]) { await call('POST', `/posts/${rpFill[1]}/comments`, t, { body: '댓글입니다' }); await call('POST', `/posts/${rpFill[2]}/comments`, t, { body: '댓글입니다' }); }   // 4점
-assert.deepStrictEqual(await pts(R1), [18, 0]); n++;
+assert.deepStrictEqual(await pts(R1), [0, 0]); n++;
 await call('POST', `/posts/${rpFill[0]}/comments`, R3, { body: '또 댓글' });
-assert.deepStrictEqual(await pts(R1), [18, 0], '같은 사람 같은 글은 한 번'); n++;
+assert.deepStrictEqual(await pts(R1), [0, 0], '같은 사람 같은 글은 한 번'); n++;
 const rp5 = (await call('POST', '/posts', R2, { cat: 'etc', title: '계급 남의 글', body: '내용입니다' })).data.id;
 await call('POST', `/posts/${rp5}/comments`, R1, { body: '남의 글 댓글' });
-assert.deepStrictEqual(await pts(R1), [20, 1], '20점 + 복무 7일이면 일병'); n++;
+assert.deepStrictEqual(await pts(R1), [0, 0], '12-02부터 질문 · 답 점수 없음'); n++;
 r = await call('GET', '/posts?limit=20', R1);
 const rrow = r.data.posts.find(p => p.id === rp1);
-ok(rrow && rrow.rank === 1 && rrow.points === undefined, '목록에 계급만, 점수는 안 보임');
+ok(rrow && rrow.rank === 0 && rrow.points === undefined, '목록에 계급만, 점수는 안 보임');
 r = await call('GET', `/posts/${rp1}`, R3);
-ok(r.data.post.rank === 1 && r.data.comments.every(c => c.points === undefined && c.rank === (c.uid === rids[R1] ? 1 : 0)), '글·댓글에 계급만');
+ok(r.data.post.rank === 0 && r.data.comments.every(c => c.points === undefined && c.rank === (c.uid === rids[R1] ? 0 : 0)), '글·댓글에 계급만');
 backdate(rids[R1], 6);
-assert.deepStrictEqual(await pts(R1), [20, 0], '점수 20점이어도 복무 6일이면 이병'); n++;
+assert.deepStrictEqual(await pts(R1), [0, 0], '12-02부터 진급은 점수만: 복무 6일이어도 20점이면 일병'); n++;
 backdate(rids[R1], 7);
 const r2before = (await pts(R2))[0];
 await call('DELETE', `/comments/${rc1}`, R2);
@@ -462,7 +462,7 @@ r = await call('DELETE', `/posts/${rp2}`, R1);
 ok(r.status === 409 && r.data.error === 'has_answers', '남의 답이 달린 글은 글쓴이가 못 지움');
 await call('DELETE', `/posts/${rp2}`, ADMIN);
 ok((await pts(R1))[1] === 0, '지운 글과 거기 달린 댓글 점수 빠지고, 내려가면 계급도');
-assert.deepStrictEqual((await pts(R2))[0], r2before - 2, '지운 글에 단 댓글 점수도 빠짐'); n++;
+assert.deepStrictEqual((await pts(R2))[0], r2before, '지운 글에 단 댓글 점수도 빠짐'); n++;
 for (const id of rpFill) await call('DELETE', `/posts/${id}`, ADMIN);
 // 남의 글 댓글은 하루 5개 글까지 점수
 const R6 = rnd();
@@ -471,7 +471,7 @@ await call('POST', '/admin/user', ADMIN, { user_id: r.data.user.id, action: 'ver
 const six = [];
 for (let i = 0; i < 6; i++) six.push((await call('POST', '/posts', R5, { cat: 'etc', title: '댓글 상한 글 ' + i, body: '내용입니다' })).data.id);
 for (const id of six) await call('POST', `/posts/${id}/comments`, R6, { body: '댓글입니다' });
-assert.deepStrictEqual((await pts(R6))[0], 10, '남의 글 댓글은 하루 5개까지'); n++;
+assert.deepStrictEqual((await pts(R6))[0], 0, '12-02부터 댓글 점수 없음'); n++;
 r = await call('GET', '/me', ADMIN);
 ok(r.data.rank === null && r.data.ref === null, '운영 계정은 계급과 초대 링크 없음');
 r = await call('POST', '/posts', ADMIN, { cat: 'etc', title: '운영 글 계급', body: '내용입니다' });
@@ -528,7 +528,7 @@ localSql(fakeIds.map(id => `INSERT INTO users (id, nick, nick_key, token_hash, c
   + '; ' + fakeIds.map(id => `INSERT INTO posts (user_id, cat, title, body, created) VALUES (${id}, 'etc', '가짜 글', '내용', '${fakeAt}')`).join('; '));
 r = await call('GET', '/me', IV);
 ok(r.data.points === 100 && r.data.ref.joined === 13 && r.data.ref.counted === 13, '초대 점수는 10명까지(100점)');
-ok(r.data.rank === 1, '100점이어도 복무 7일이면 일병');
+ok(r.data.rank === 2, '12-02부터 점수만: 100점이면 상병');
 backdate(ivId, 90);
 ok((await call('GET', '/me', IV)).data.rank === 2, '초대만으로는 상병까지(병장은 150점)');
 localSql(`DELETE FROM posts WHERE user_id >= 900000; DELETE FROM users WHERE id >= 900000`);
@@ -760,43 +760,14 @@ r = await call('GET', '/me', BA);
 ok(r.data.new_comments === 2 && Array.isArray(r.data.blocks) && r.data.blocks.length === 0, '차단 전: 새 댓글 2개, 차단 목록 비어 있음');
 r = await call('GET', '/posts/hot', BA);
 ok(r.data.posts.some(p => p.id === bbPost), '차단 전: 지금 뜨는 글에 보임');
-r = await call('POST', '/blocks', null, { user_id: bbId });
-ok(r.status === 401, '차단: 로그인이 있어야 한다');
-r = await call('POST', '/blocks', BA, {});
-ok(r.data.error === 'bad_json', '차단: 번호가 없으면 거절');
-r = await call('POST', '/blocks', BA, { user_id: baId });
-ok(r.data.error === 'block_self', '나는 차단할 수 없다');
-r = await call('POST', '/blocks', BA, { user_id: 99999999 });
-ok(r.status === 404, '없는 사람은 차단할 수 없다');
-r = await call('POST', '/blocks', BA, { user_id: (await call('GET', '/me', ADMIN)).data.user.id });
-ok(r.status === 403 && r.data.error === 'block_staff', '운영 계정은 차단할 수 없다');
+// 12-02 운영자 "차단 기능도 빼줘": 새 차단은 410, 남은 차단 줄이 있어도 글은 그대로 보인다
 r = await call('POST', '/blocks', BA, { user_id: bbId });
-ok(r.data.ok, '차단');
-r = await call('POST', '/blocks', BA, { user_id: bbId });
-ok(r.data.ok, '두 번 차단해도 그대로');
+ok(r.status === 410 && r.data.error === 'block_off', '차단은 꺼짐(410)');
+localSql(`INSERT OR IGNORE INTO user_blocks (user_id, blocked_id, created) VALUES (${baId}, ${bbId}, '${new Date().toISOString()}')`);
+r = await call('GET', `/posts/${bbPost}`, BA);
+ok(r.status === 200, '예전 차단 줄이 있어도 글이 열림');
 r = await call('GET', '/posts?limit=50', BA);
-ok(!r.data.posts.some(p => p.uid === bbId), '차단 뒤 목록에서 사라짐');
-r = await call('GET', '/posts?q=' + encodeURIComponent(bbWord), BA);
-ok(r.data.posts.length === 0, '차단 뒤 검색에서 사라짐(색인)');
-r = await call('GET', '/posts?q=' + encodeURIComponent('차단'), BA);
-ok(!r.data.posts.some(p => p.uid === bbId), '차단 뒤 검색에서 사라짐(짧은 낱말)');
-r = await call('GET', '/posts/hot', BA);
-ok(!r.data.posts.some(p => p.id === bbPost), '차단 뒤 지금 뜨는 글에서 사라짐');
-r = await call('GET', `/posts/${bbPost}`, BA);
-ok(r.status === 403 && r.data.error === 'user_blocked' && !r.data.post, '차단한 사람의 글은 열리지 않음');
-r = await call('GET', `/posts/${rvPost}`, BA);
-ok(r.status === 200 && !r.data.comments.some(c => c.id === bbCmt), '남의 글에서도 차단한 사람의 댓글이 사라짐');
-r = await call('GET', '/me', BA);
-ok(r.data.new_comments === 1 && r.data.new_list.length === 1 && r.data.blocks.length === 1 && r.data.blocks[0].id === bbId, '차단 뒤 새 댓글에서 빠지고 차단 목록에 보임');
-r = await call('GET', '/posts?limit=50', BB);
-ok(r.data.posts.some(p => p.id === baPost), '차단당한 쪽은 그대로 본다');
-r = await call('GET', `/posts/${bbPost}`, RV2);
-ok(r.status === 200, '다른 사람에게는 그대로 보임');
-r = await call('DELETE', `/blocks/${bbId}`, BA);
-ok(r.data.ok, '차단 풀기');
-r = await call('GET', `/posts/${bbPost}`, BA);
-ok(r.status === 200, '풀면 다시 보임');
-await call('POST', '/blocks', BA, { user_id: bbId });
+ok(r.data.posts.some(p => p.uid === bbId), '예전 차단 줄이 있어도 목록에 보임');
 // 탈퇴: 차단 줄과 신고한 사람 번호를 지운다
 r = await call('POST', '/reports', BB, { kind: 'post', id: baPost, reason: '시험 신고' });
 ok(r.data.ok, '탈퇴 시험용 신고');

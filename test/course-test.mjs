@@ -184,9 +184,9 @@ try {
   const before = await pts(B.t);
   r = await call('POST', '/posts/' + c1 + '/comments', B.t, { body: '주차 정보 고마워요. 비 오는 날 가 볼게요.' });
   ok(r.data.ok, '코스 댓글');
-  ok(r.data.gained === 1 && await pts(B.t) === before + 1, '남의 코스 댓글 1점(gained 1)');
+  ok(r.data.gained === 0 && await pts(B.t) === before, '남의 코스 댓글은 점수 없음(12-02 댓글 점수 뺌)');
   r = await call('POST', '/posts/' + c1 + '/comments', B.t, { body: '하나 더 남겨요. 다음에 또 갈게요' });
-  ok(r.data.gained === 0 && await pts(B.t) === before + 1, '같은 코스 두 번째 댓글은 점수 없음');
+  ok(r.data.gained === 0 && await pts(B.t) === before, '같은 코스 두 번째 댓글도 점수 없음');
   await call('POST', '/posts/' + c1 + '/comments', A.t, { body: '고마워요. 즐거운 나들이 되세요' });
   ok(await pts(A.t) === 5, '내 코스에 내 댓글은 점수 없음');
   r = await call('GET', '/me', A.t);
@@ -197,13 +197,13 @@ try {
   for (let i = 0; i < 3; i++) { r = await call('POST', '/courses', C.t, base({ title: '제주 코스 ' + i + ' ' + stamp, sido: 'jeju', area: '제주' })); ok(r.data.ok, '셋째 아빠 코스 ' + i); cc.push(r.data.id); }
   ok(await pts(C.t) === 3, '같은 날 코스 셋은 3점');
   r = await call('POST', '/posts/' + cc[0] + '/comments', B.t, { body: '좋아요!' });
-  ok(r.data.ok && r.data.gained === 0 && await pts(B.t) === before + 1, '10자 안 되는 댓글은 점수 없음');
+  ok(r.data.ok && r.data.gained === 0 && await pts(B.t) === before, '10자 안 되는 댓글 점수 없음');
   r = await call('POST', '/posts/' + cc[0] + '/comments', B.t, { body: '아이가 정말 좋아했어요. 추천해요' });
-  ok(r.data.gained === 1 && await pts(B.t) === before + 2, '같은 코스에 10자 넘는 댓글을 달면 1점');
+  ok(r.data.gained === 0 && await pts(B.t) === before, '10자 넘는 댓글도 점수 없음');
   r = await call('POST', '/posts/' + cc[1] + '/comments', B.t, { body: '주차장이 넓어서 편했어요 정말로' });
-  ok(r.data.gained === 1 && await pts(B.t) === before + 3, '오늘 셋째 코스 댓글 1점');
+  ok(r.data.gained === 0 && await pts(B.t) === before, '셋째 코스 댓글도 점수 없음');
   r = await call('POST', '/posts/' + cc[2] + '/comments', B.t, { body: '비 오는 날 가기 좋은 곳이네요' });
-  ok(r.data.ok && r.data.gained === 0 && await pts(B.t) === before + 3, '오늘 넷째 코스 댓글은 점수 없음(하루 3개)');
+  ok(r.data.ok && r.data.gained === 0 && await pts(B.t) === before, '넷째 코스 댓글도 점수 없음');
   // 이용이 제한된 계정이 단 ☆는 세지 않는다. ☆를 끄면 빠진다
   const D = await dad('코스라', 4);
   r = await call('POST', '/favs', D.t, { kind: 'course', ref: String(c1), on: true });
@@ -225,11 +225,9 @@ try {
   // 차단: 차단한 아빠의 코스는 목록 · 지역 수에서 빠진다
   const regC = (await call('GET', '/courses/regions', C.t)).data.regions.gyeonggi;
   r = await call('POST', '/blocks', C.t, { user_id: A.id });
-  ok(r.data.ok, '차단');
-  r = await call('GET', '/courses', C.t);
-  ok(!r.data.courses.some(x => x.uid === A.id), '차단한 아빠의 코스 숨김');
+  ok(r.status === 410, '차단은 꺼짐(12-02)');
   r = await call('GET', '/courses/regions', C.t);
-  ok((r.data.regions.gyeonggi || 0) === regC - 1, '지역 수에서도 빠짐');
+  ok((r.data.regions.gyeonggi || 0) === regC, '지역 수 그대로');
 
   // 코스는 남의 댓글이 달려도 글쓴이가 지운다(12-02, 질문은 has_answers로 막힘). 그 코스의 점수 · ☆도 빠진다
   const bBefore = await pts(B.t);

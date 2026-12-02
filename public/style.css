@@ -1155,3 +1155,16 @@ a.btn { text-align: center; }
 .cqa .qsrc summary:after { content: none; }
 .cqa .qsrc ul { margin: 6px 0 0; padding-left: 16px; font-size: 12.5px; line-height: 1.5; }
 .cqa .cacts { margin-top: 10px; }
+/* 지도 지역 드롭다운(12-02 운영자 "그냥 드롭다운으로") */
+.ksel { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 14px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); }
+.ksel span { flex: none; font-size: 14px; font-weight: 800; color: var(--sub); }
+.ksel select { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 16px; font-weight: 800; }
+[data-theme=dark] .ksel select { color-scheme: dark; }
+
+/* 다크 모드 가독성(12-02 운영자 "다크모드에서 가독성이 좀 떨어지는거 같아"): 파란 글자를 밝게, 흐린 글자 한 단계 밝게, 흰 글자 단추는 진한 파랑 그대로 */
+[data-theme=dark] { --pri: #7EAAFF; --sub: #C3CAD6; --mute: #AAB3C2; --line: #364056; }
+[data-theme=dark] .mybtn.on, [data-theme=dark] .wbtn { background: #2F6FE0; color: #fff; }
+[data-theme=dark] .mk.kakao { background: #FEE500; color: #191600; }
+[data-theme=dark] .mk.naver { background: #02773A; color: #fff; }
+[data-theme=dark] .chip.on .cn { color: #3A4458; }
+[data-theme=dark] .phead p { color: #F6E6B4; }
