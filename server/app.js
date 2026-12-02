@@ -47,8 +47,10 @@
 // 코스 지도판(2026-12-02 운영자 "이렇게 한번 로컬에서 만들어봐"): 코스는 posts의 cat = 'course' 글 + course 칸(JSON). 읽기도 쓰기도 가입한 아빠만(질문게시판과 같다). 사진 · 앞날 날짜 없음
 //  GET    /api/courses?sido=&age=&tag=&q=&before=&limit=&sort=  코스 목록(최신순). sort=fav면 즐겨찾기 많은 순(1번 이상 받은 것만, next 없음)
 //  GET    /api/courses/regions                 시도마다 코스 수(지도 칸)
-//  POST   /api/courses {title, body, sido, area, age, when, tags, stops:[{name, link, stay, tip}]}  코스 올리기(장소 2~5곳, 지도 링크는 카카오맵 · 네이버지도만, 개인정보가 보이면 private 400, 하루 5개)
+//  POST   /api/courses {title, body, sido, area, age, when, tags, stops:[{name, link, stay, tip}]}  코스 올리기(장소 2~5곳, 지도 링크는 카카오맵 · 네이버지도만, 개인정보가 보이면 private 400, 하루 5개). gained = 이번에 오른 점수
+//  PUT    /api/courses/<id> {올리기와 같은 칸}  코스 고치기(글쓴이만, 올린 날 · 점수는 그대로)
 //  GET    /api/posts/<id>                      코스도 이것으로 읽는다(course · favs · faved가 붙는다). 지우기 · 댓글 · 신고 · 차단도 질문과 같은 주소
+//                                              코스는 다른 아빠의 댓글이 달려도 글쓴이가 지울 수 있다(질문은 못 지움). 댓글 응답의 gained = 이번에 오른 점수
 //  POST   /api/favs {kind, ref, on}            즐겨찾기 켜고 끄기. kind = course(코스 번호) · guide(가이드 글 id) · dad(아빠단 id). 목록은 /api/me의 favs
 // 저장하는 개인정보: 닉네임 · 기기 토큰 해시 · 복구 코드 해시 · 쓴 글·댓글 · 대기 중인 신청 답변(결정 뒤 지움) · 누가 초대했는지 · 마지막 접속 시각.
 //   약관 동의 시각 · 차단한 회원 목록도 둔다. 횟수 제한용 기기 주소(IP)는 해시 16자로 짧게(가입·코드·복구 시도에만, 이틀 안에 지움). 지운 글·댓글은 내용을 비우고 시각만 남긴다. 탈퇴하면 계정 줄을 지운다.
@@ -75,6 +77,7 @@ const RATE = {                                        // [횟수, 기간 ms]
   count: [300, 3600000],                              // 누른 수 세기: 한 기기 주소에서 한 시간에 300번까지만 센다
   count1: [1, 86400000],                              // 같은 기기 주소 · 같은 단추는 하루 한 번(11-13)
   course: [5, 86400000], fav: [200, 86400000],        // 코스는 하루 5개, 즐겨찾기 켜고 끄기는 하루 200번(12-02)
+  cedit: [30, 86400000],                              // 코스 고치기는 하루 30번
   view: [1, 86400000]                                 // 같은 회원 · 같은 질문의 조회수는 하루 한 번(11-13)
 };
 const INVITE_MAX = 3;                                 // 인증 아빠 한 사람이 만들 수 있는 초대 코드
@@ -161,6 +164,7 @@ export async function handleApi(request, env) {
       if (m === 'POST') return createCourse(request, env);
     }
     if (seg[0] === 'courses' && seg[1] === 'regions' && !seg[2] && m === 'GET') return courseRegions(request, env);
+    if (seg[0] === 'courses' && isId(seg[1]) && !seg[2] && m === 'PUT') return updateCourse(request, env, +seg[1]);
     if (seg[0] === 'favs' && !seg[1] && m === 'POST') return toggleFav(request, env);
     if (seg[0] === 'count' && !seg[1] && m === 'POST') return countHit(request, env);
     if (seg[0] === 'qna' && !seg[1]) {
@@ -271,14 +275,16 @@ const serviceDays = created => Math.max(0, Math.floor((Date.now() - Date.parse(c
 const INVITE_ACTIVE = "f.verified = 1 AND f.blocked = 0 AND f.role = 'user' AND (EXISTS (SELECT 1 FROM posts p WHERE p.user_id = f.id AND p.deleted IS NULL) OR EXISTS (SELECT 1 FROM comments c WHERE c.user_id = f.id AND c.deleted IS NULL))";
 // 점수는 글·댓글·즐겨찾기·후임에서 그때그때 센다(칸이 어긋날 일이 없고 지운 것은 저절로 빠진다). public/app.js local.points와 같은 셈
 //  옛 질문게시판(질문 글, cat != 'course'): 질문 3점(하루 2개까지) · 남의 질문에 답 2점(질문마다 1번, 하루 5개 질문까지) · 내 질문에 남이 단 답 1점(질문마다 사람당 1번). 이미 모은 점수는 그대로 둔다
-//  코스(12-02 운영자 "계급도 … 고민해줘" → 창의 안에서 '다녀왔어요'만 뺌): 코스 3점(하루 1개까지) · 내 코스를 남이 즐겨찾기 2점(사람마다 코스마다 1번) · 남의 코스에 댓글 1점(코스마다 1번, 하루 5개 코스까지)
+//  코스(12-02 운영자 "계급도 … 고민해줘" → 창의 안에서 '다녀왔어요'만 뺌): 코스 3점(하루 1개까지) · 내 코스를 남이 즐겨찾기 2점(사람마다 코스마다 1번) · 남의 코스에 댓글 1점(코스마다 1번)
+//   같은 날 운영자 "특히 계급제도 관련해서는 더 꼼꼼히" 점검으로 고침: 댓글 점수는 10자 이상 댓글만 · 하루 3개까지(5 → 3, 댓글만으로 코스 올리기보다 빨리 오르지 않게) · 이용이 제한된 계정이 단 ☆는 세지 않음
 //  후임 10점(10명까지)
+const C_CMT_MIN = 10, C_CMT_DAY = 3;                  // public/app.js C_CMT_MIN · C_CMT_DAY와 같게
 const POINTS = "3 * COALESCE((SELECT SUM(MIN(n, 2)) FROM (SELECT COUNT(*) AS n FROM posts WHERE user_id = u.id AND deleted IS NULL AND cat != 'course' GROUP BY date(created, '+9 hours'))), 0)"
   + " + 2 * COALESCE((SELECT SUM(MIN(n, 5)) FROM (SELECT COUNT(*) AS n FROM (SELECT MIN(c.created) AS first FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.user_id = u.id AND p.user_id != u.id AND p.cat != 'course' AND c.deleted IS NULL AND p.deleted IS NULL GROUP BY c.post_id) GROUP BY date(first, '+9 hours'))), 0)"
   + " + (SELECT COUNT(*) FROM (SELECT DISTINCT c.post_id, c.user_id FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.user_id = u.id AND p.cat != 'course' AND c.user_id != u.id AND c.deleted IS NULL AND p.deleted IS NULL))"
   + " + 3 * (SELECT COUNT(DISTINCT date(created, '+9 hours')) FROM posts WHERE user_id = u.id AND deleted IS NULL AND cat = 'course')"
-  + " + 2 * (SELECT COUNT(*) FROM favs f JOIN posts p ON f.kind = 'course' AND f.ref = CAST(p.id AS TEXT) WHERE p.user_id = u.id AND p.cat = 'course' AND p.deleted IS NULL AND f.user_id != u.id)"
-  + " + COALESCE((SELECT SUM(MIN(n, 5)) FROM (SELECT COUNT(*) AS n FROM (SELECT MIN(c.created) AS first FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.user_id = u.id AND p.user_id != u.id AND p.cat = 'course' AND c.deleted IS NULL AND p.deleted IS NULL GROUP BY c.post_id) GROUP BY date(first, '+9 hours'))), 0)"
+  + " + 2 * (SELECT COUNT(*) FROM favs f JOIN posts p ON f.kind = 'course' AND f.ref = CAST(p.id AS TEXT) JOIN users fu ON fu.id = f.user_id AND fu.blocked = 0 WHERE p.user_id = u.id AND p.cat = 'course' AND p.deleted IS NULL AND f.user_id != u.id)"
+  + " + COALESCE((SELECT SUM(MIN(n, " + C_CMT_DAY + ")) FROM (SELECT COUNT(*) AS n FROM (SELECT MIN(c.created) AS first FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.user_id = u.id AND p.user_id != u.id AND p.cat = 'course' AND c.deleted IS NULL AND p.deleted IS NULL AND length(c.body) >= " + C_CMT_MIN + " GROUP BY c.post_id) GROUP BY date(first, '+9 hours'))), 0)"
   + ' + ' + INVITE_PTS + ' * MIN(' + INVITE_PTS_MAX + ', (SELECT COUNT(*) FROM users f WHERE f.invited_by = u.id AND ' + INVITE_ACTIVE + '))';
 async function ranksOf(db, uids) {
   const ids = Array.from(new Set(uids));
@@ -395,6 +401,37 @@ async function courseRegions(request, env) {
   (rs.results || []).forEach(r => { if (SIDOS.includes(r.sido)) regions[r.sido] = r.n; });
   return json({ ok: true, regions, total: Object.values(regions).reduce((s, n) => s + n, 0) });
 }
+// 코스 내용 확인(올리기 · 고치기가 같이 쓴다). 걸리면 { err: 응답 }, 아니면 저장할 값
+function courseFields(b) {
+  const title = str(b.title, 200), note = str(b.body, 1000), sido = str(b.sido, 12), area = str(b.area, 40).replace(/\s+/g, ' '), age = str(b.age, 10), when = str(b.when, 6);
+  const tags = Array.from(new Set((Array.isArray(b.tags) ? b.tags : []).map(t => str(t, 12))));
+  const raw = Array.isArray(b.stops) ? b.stops : [];
+  if (len(title) < C_LIM.title[0] || len(title) > C_LIM.title[1]) return { err: no('c_title') };
+  if (len(note) > C_LIM.note[1]) return { err: no('c_note') };
+  if (!SIDOS.includes(sido)) return { err: no('c_sido') };
+  if (!/^[가-힣0-9 ]+$/.test(area) || len(area) < C_LIM.area[0] || len(area) > C_LIM.area[1]) return { err: no('c_area') };
+  if (age && !AGES.includes(age)) return { err: no('age') };
+  if (!C_WHEN.includes(when)) return { err: no('bad_json') };
+  if (tags.length > C_LIM.tags || tags.some(t => !C_TAGS.includes(t))) return { err: no('c_tags') };
+  if (raw.length < C_LIM.stops[0] || raw.length > C_LIM.stops[1]) return { err: no('c_stops') };
+  const stops = [];
+  for (let i = 0; i < raw.length; i++) {
+    const s = raw[i] && typeof raw[i] === 'object' ? raw[i] : {};
+    const name = str(s.name, 100), tip = str(s.tip, 300), stay = +s.stay || 0, link = mapLink(s.link);
+    if (len(name) < C_LIM.name[0] || len(name) > C_LIM.name[1]) return { err: stopNo('c_name', i) };
+    if (link === null) return { err: stopNo('c_link', i) };
+    if (stay && !C_STAYS.includes(stay)) return { err: stopNo('c_stay', i) };
+    if (len(tip) > C_LIM.tip[1]) return { err: stopNo('c_tip', i) };
+    stops.push({ name, link, stay, tip });
+  }
+  const all = [title, note, area].concat(stops.map(s => s.name + '\n' + s.tip)).join('\n');
+  const bad = findBadWord(all);
+  if (bad) return { err: badWord(bad) };
+  const pv = findPrivate(all);
+  if (pv) return { err: privateNo(pv) };
+  return { title, note, age, course: JSON.stringify({ sido, area, when, tags, stops }) };
+}
+async function pointsOf(db, uid) { const x = (await ranksOf(db, [uid])).get(uid); return x || { rank: null, points: 0 }; }
 async function createCourse(request, env) {
   const a = await auth(request, env.DB);
   if (a.err) return a.err;
@@ -402,37 +439,32 @@ async function createCourse(request, env) {
   if (needTerms(a.user)) return no('terms', 403);
   const b = await readJson(request);
   if (!b) return no('bad_json');
-  const title = str(b.title, 200), note = str(b.body, 1000), sido = str(b.sido, 12), area = str(b.area, 40).replace(/\s+/g, ' '), age = str(b.age, 10), when = str(b.when, 6);
-  const tags = Array.from(new Set((Array.isArray(b.tags) ? b.tags : []).map(t => str(t, 12))));
-  const raw = Array.isArray(b.stops) ? b.stops : [];
-  if (len(title) < C_LIM.title[0] || len(title) > C_LIM.title[1]) return no('c_title');
-  if (len(note) > C_LIM.note[1]) return no('c_note');
-  if (!SIDOS.includes(sido)) return no('c_sido');
-  if (!/^[가-힣0-9 ]+$/.test(area) || len(area) < C_LIM.area[0] || len(area) > C_LIM.area[1]) return no('c_area');
-  if (age && !AGES.includes(age)) return no('age');
-  if (!C_WHEN.includes(when)) return no('bad_json');
-  if (tags.length > C_LIM.tags || tags.some(t => !C_TAGS.includes(t))) return no('c_tags');
-  if (raw.length < C_LIM.stops[0] || raw.length > C_LIM.stops[1]) return no('c_stops');
-  const stops = [];
-  for (let i = 0; i < raw.length; i++) {
-    const s = raw[i] && typeof raw[i] === 'object' ? raw[i] : {};
-    const name = str(s.name, 100), tip = str(s.tip, 300), stay = +s.stay || 0, link = mapLink(s.link);
-    if (len(name) < C_LIM.name[0] || len(name) > C_LIM.name[1]) return stopNo('c_name', i);
-    if (link === null) return stopNo('c_link', i);
-    if (stay && !C_STAYS.includes(stay)) return stopNo('c_stay', i);
-    if (len(tip) > C_LIM.tip[1]) return stopNo('c_tip', i);
-    stops.push({ name, link, stay, tip });
-  }
-  const all = [title, note, area].concat(stops.map(s => s.name + '\n' + s.tip)).join('\n');
-  const bad = findBadWord(all);
-  if (bad) return badWord(bad);
-  const pv = findPrivate(all);
-  if (pv) return privateNo(pv);
+  const f = courseFields(b);
+  if (f.err) return f.err;
   if (!isAdmin(a.user) && !(await allow(env.DB, 'u:' + a.user.id, 'course'))) return no('limit', 429);
+  const was = await pointsOf(env.DB, a.user.id);
   const r = await env.DB.prepare("INSERT INTO posts (user_id, cat, age, title, body, created, course) VALUES (?1, 'course', ?2, ?3, ?4, ?5, ?6)")
-    .bind(a.user.id, age, title, note, nowIso(), JSON.stringify({ sido, area, when, tags, stops })).run();
-  const ranks = await ranksOf(env.DB, [a.user.id]);
-  return json({ ok: true, id: r.meta && r.meta.last_row_id, rank: rankIn(ranks, a.user.id) });
+    .bind(a.user.id, f.age, f.title, f.note, nowIso(), f.course).run();
+  const now = await pointsOf(env.DB, a.user.id);
+  // gained = 이번에 오른 점수(본인에게만 주는 응답). 같은 날 두 번째 코스면 0
+  return json({ ok: true, id: r.meta && r.meta.last_row_id, rank: now.rank, gained: Math.max(0, now.points - was.points) });
+}
+// 코스 고치기(12-02 양쪽 입장 점검: 올린 뒤 잘못 적은 것 · 개인정보를 고칠 길이 없었다). 글쓴이만, 올린 날은 그대로라 점수도 그대로
+async function updateCourse(request, env, id) {
+  const a = await auth(request, env.DB);
+  if (a.err) return a.err;
+  if (!canWrite(a.user)) return no(a.user.blocked ? 'blocked' : 'verify', 403);
+  if (needTerms(a.user)) return no('terms', 403);
+  const p = await env.DB.prepare("SELECT user_id FROM posts WHERE id = ?1 AND cat = 'course' AND deleted IS NULL").bind(id).first();
+  if (!p) return no('not_found', 404);
+  if (p.user_id !== a.user.id) return no('forbidden', 403);
+  const b = await readJson(request);
+  if (!b) return no('bad_json');
+  const f = courseFields(b);
+  if (f.err) return f.err;
+  if (!(await allow(env.DB, 'u:' + a.user.id, 'cedit'))) return no('limit', 429);
+  await env.DB.prepare('UPDATE posts SET age = ?1, title = ?2, body = ?3, course = ?4 WHERE id = ?5 AND deleted IS NULL').bind(f.age, f.title, f.note, f.course, id).run();
+  return json({ ok: true, id });
 }
 // 즐겨찾기 켜고 끄기. 코스는 있는 코스만 켤 수 있고, 끄기는 지워진 코스여도 된다. n = 그 코스의 즐겨찾기 수
 async function toggleFav(request, env) {
@@ -519,16 +551,18 @@ async function createPost(request, env) {
 async function deletePost(request, env, id) {
   const a = await auth(request, env.DB);
   if (a.err) return a.err;
-  const p = await env.DB.prepare('SELECT user_id FROM posts WHERE id = ?1 AND deleted IS NULL').bind(id).first();
+  const p = await env.DB.prepare('SELECT user_id, cat FROM posts WHERE id = ?1 AND deleted IS NULL').bind(id).first();
   if (!p) return no('not_found', 404);
   if (p.user_id !== a.user.id && !isAdmin(a.user)) return no('forbidden', 403);
-  // 다른 아빠의 답이 달린 질문은 글쓴이가 지우지 못한다(11-13 운영자 "추천대로": 지우면 남의 답과 그 점수까지 사라져서). 관리자는 지울 수 있고, 글쓴이는 운영자에게 요청한다
-  if (!isAdmin(a.user) && await env.DB.prepare('SELECT 1 AS x FROM comments WHERE post_id = ?1 AND user_id != ?2 AND deleted IS NULL LIMIT 1').bind(id, p.user_id).first()) return no('has_answers', 409);
+  // 다른 아빠의 답이 달린 질문은 글쓴이가 지우지 못한다(11-13 운영자 "추천대로": 지우면 남의 답과 그 점수까지 사라져서). 관리자는 지울 수 있고, 글쓴이는 운영자에게 요청한다.
+  // 코스는 예외(12-02 양쪽 입장 점검): 내가 다닌 곳 · 동네가 담긴 글이라 글쓴이가 언제든 지울 수 있어야 한다. 댓글 단 아빠의 1점은 '지운 코스 · 댓글은 빠짐'대로 빠진다
+  if (!isAdmin(a.user) && p.cat !== 'course' && await env.DB.prepare('SELECT 1 AS x FROM comments WHERE post_id = ?1 AND user_id != ?2 AND deleted IS NULL LIMIT 1').bind(id, p.user_id).first()) return no('has_answers', 409);
   // 내용은 바로 비운다(아이 정보를 실수로 적은 글이 DB에 남지 않게). 달린 댓글도 글과 함께 사라지므로 내용을 비운다. 코스의 장소 · 링크(course)도 비운다
   const at = nowIso();
   await env.DB.batch([
     env.DB.prepare("UPDATE posts SET deleted = ?1, title = '', body = '', course = NULL WHERE id = ?2").bind(at, id),
-    env.DB.prepare("UPDATE comments SET body = '', deleted = COALESCE(deleted, ?1) WHERE post_id = ?2").bind(at, id)
+    env.DB.prepare("UPDATE comments SET body = '', deleted = COALESCE(deleted, ?1) WHERE post_id = ?2").bind(at, id),
+    env.DB.prepare("DELETE FROM favs WHERE kind = 'course' AND ref = ?1").bind(String(id))      // 지운 코스의 즐겨찾기도 남기지 않는다(12-02)
   ]);
   return json({ ok: true });
 }
@@ -572,14 +606,14 @@ async function addComment(request, env, postId) {
   if (!p) return no('not_found', 404);
   if (p.cat === 'course') { const pv = findPrivate(text); if (pv) return privateNo(pv); }    // 코스 댓글에도 전화번호 · 집 호수 · 날짜를 막는다(12-02)
   if (!isAdmin(a.user) && !(await allow(env.DB, 'u:' + a.user.id, 'comment'))) return no('limit', 429);
-  const created = nowIso();
+  const created = nowIso(), was = await pointsOf(env.DB, a.user.id);
   const [r] = await env.DB.batch([
     env.DB.prepare('INSERT INTO comments (post_id, user_id, body, created) VALUES (?1, ?2, ?3, ?4)').bind(postId, a.user.id, text, created),
     env.DB.prepare('UPDATE posts SET comment_count = comment_count + 1 WHERE id = ?1').bind(postId)
   ]);
   const id = r.meta && r.meta.last_row_id;
-  const ranks = await ranksOf(env.DB, [a.user.id]);
-  return json({ ok: true, comment: { id, body: text, created, nick: a.user.nick, uid: a.user.id, badge: badgeOf(a.user), rank: rankIn(ranks, a.user.id) } });
+  const now = await pointsOf(env.DB, a.user.id);
+  return json({ ok: true, gained: Math.max(0, now.points - was.points), comment: { id, body: text, created, nick: a.user.nick, uid: a.user.id, badge: badgeOf(a.user), rank: now.rank } });
 }
 
 // ----- 신고(검수 21) -----
@@ -608,7 +642,8 @@ async function report(request, env) {
 function hidePostStmts(db, id, at) {
   return [
     db.prepare("UPDATE posts SET deleted = COALESCE(deleted, ?1), title = '', body = '', course = NULL WHERE id = ?2").bind(at, id),
-    db.prepare("UPDATE comments SET body = '', deleted = COALESCE(deleted, ?1) WHERE post_id = ?2").bind(at, id)
+    db.prepare("UPDATE comments SET body = '', deleted = COALESCE(deleted, ?1) WHERE post_id = ?2").bind(at, id),
+    db.prepare("DELETE FROM favs WHERE kind = 'course' AND ref = ?1").bind(String(id))
   ];
 }
 function hideCommentStmts(db, id, postId, at) {
@@ -1143,6 +1178,7 @@ function eraseUser(db, uid, keepRow) {
     db.prepare("UPDATE comments SET body = '', deleted = COALESCE(deleted, ?1) WHERE post_id IN (SELECT id FROM posts WHERE user_id = ?2)").bind(at, uid),
     db.prepare("UPDATE posts SET title = '', body = '', course = NULL, deleted = COALESCE(deleted, ?1) WHERE user_id = ?2").bind(at, uid),
     db.prepare('DELETE FROM favs WHERE user_id = ?1').bind(uid),
+    db.prepare("DELETE FROM favs WHERE kind = 'course' AND ref IN (SELECT CAST(id AS TEXT) FROM posts WHERE user_id = ?1 AND cat = 'course')").bind(uid),   // 내 코스에 남이 단 ☆도
     db.prepare('UPDATE invites SET revoked = 1 WHERE owner_id = ?1 AND used_by IS NULL').bind(uid),
     db.prepare('DELETE FROM applications WHERE user_id = ?1').bind(uid),
     db.prepare('DELETE FROM user_blocks WHERE user_id = ?1 OR blocked_id = ?1').bind(uid),

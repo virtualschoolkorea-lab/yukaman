@@ -40,7 +40,7 @@ const pts = async t => (await call('GET', '/me', t)).data.points;
 
 const mock = await startMock(8798);
 try {
-  localSql("DELETE FROM acts WHERE kind IN ('join', 'code', 'naver', 'kakao', 'apply', 'invite', 'course', 'fav', 'block')");
+  localSql("DELETE FROM acts WHERE kind IN ('join', 'code', 'naver', 'kakao', 'apply', 'invite', 'course', 'cedit', 'comment', 'fav', 'block')");
 
   // 로그인 없이는 아무것도 못 본다
   let r = await call('GET', '/courses');
@@ -96,6 +96,7 @@ try {
   ok(r.data.ok && r.data.id, '코스 올리기 ' + JSON.stringify(r.data));
   const c1 = r.data.id;
   ok(r.data.rank === 0, '올린 뒤 계급(이병)');
+  ok(r.data.gained === 3, '올린 뒤 받은 점수(gained) 3');
   r = await call('POST', '/courses', B.t, base({ title: '부산 바다 아침 ' + stamp, sido: 'busan', area: '해운대', age: 'high', tags: ['outdoor', 'water'], stops: [stop('해변 산책로'), stop('아쿠아리움', { stay: 120 })] }));
   ok(r.data.ok, '다른 아빠 코스(부산)');
   const c2 = r.data.id;
@@ -129,11 +130,27 @@ try {
   r = await call('GET', '/posts?limit=50', A.t);
   ok(!r.data.posts.some(p => p.cat === 'course'), '질문 목록에는 코스 없음');
 
+  // 고치기(12-02 양쪽 입장 점검): 글쓴이만, 올리기와 같은 검사, 올린 날 · 점수는 그대로
+  r = await call('PUT', '/courses/' + c1, B.t, base({ title: '남의 코스 고치기' }));
+  ok(r.status === 403 && r.data.error === 'forbidden', '남의 코스는 못 고침');
+  r = await call('PUT', '/courses/' + c1, A.t, base({ title: '짧' }));
+  ok(r.status === 400 && r.data.error === 'c_title', '고칠 때도 같은 검사');
+  r = await call('PUT', '/courses/' + c1, A.t, base({ body: '연락은 010-1234-5678' }));
+  ok(r.data.error === 'private' && r.data.what === 'phone', '고칠 때도 개인정보 막기');
+  r = await call('PUT', '/courses/999999', A.t, base());
+  ok(r.status === 404, '없는 코스 고치기');
+  const created1 = (await call('GET', '/posts/' + c1, A.t)).data.post.created;
+  r = await call('PUT', '/courses/' + c1, A.t, base({ title: '비 오는 토요일 수원 실내 ' + stamp, body: '고친 한마디',
+    stops: [stop('어린이 과학관', { link: 'https://kko.to/AbCd12', stay: 120, tip: '문 열 때 가면 한산' }), stop('칼국수집', { link: 'https://naver.me/xYz' }), stop('시립 도서관', { stay: 0 })] }));
+  ok(r.data.ok && r.data.id === c1, '내 코스 고치기');
+  r = await call('GET', '/posts/' + c1, B.t);
+  ok(r.data.post.body === '고친 한마디' && r.data.post.created === created1 && r.data.post.course.stops.length === 3 && r.data.post.course.stops[0].link === 'https://kko.to/AbCd12', '고친 내용 · 올린 날 그대로');
+
   // 즐겨찾기와 점수: 코스 3(하루 1개) · 내 코스 ☆ 2 · 남의 코스 댓글 1(코스마다 1번)
   ok(await pts(A.t) === 3, '코스 하나 3점');
   r = await call('POST', '/courses', A.t, base({ title: '같은 날 두 번째 ' + stamp }));
   const c3 = r.data.id;
-  ok(r.data.ok && await pts(A.t) === 3, '같은 날 두 번째 코스는 점수 없음');
+  ok(r.data.ok && r.data.gained === 0 && await pts(A.t) === 3, '같은 날 두 번째 코스는 점수 없음(gained 0)');
   r = await call('POST', '/favs', B.t, { kind: 'course', ref: String(c1), on: true });
   ok(r.data.ok && r.data.on === true && r.data.n === 1, '즐겨찾기 켜기와 수');
   r = await call('POST', '/favs', B.t, { kind: 'course', ref: String(c1), on: true });
@@ -167,17 +184,38 @@ try {
   const before = await pts(B.t);
   r = await call('POST', '/posts/' + c1 + '/comments', B.t, { body: '주차 정보 고마워요. 비 오는 날 가 볼게요.' });
   ok(r.data.ok, '코스 댓글');
-  ok(await pts(B.t) === before + 1, '남의 코스 댓글 1점');
-  await call('POST', '/posts/' + c1 + '/comments', B.t, { body: '하나 더 남겨요' });
-  ok(await pts(B.t) === before + 1, '같은 코스 두 번째 댓글은 점수 없음');
-  await call('POST', '/posts/' + c1 + '/comments', A.t, { body: '고마워요' });
+  ok(r.data.gained === 1 && await pts(B.t) === before + 1, '남의 코스 댓글 1점(gained 1)');
+  r = await call('POST', '/posts/' + c1 + '/comments', B.t, { body: '하나 더 남겨요. 다음에 또 갈게요' });
+  ok(r.data.gained === 0 && await pts(B.t) === before + 1, '같은 코스 두 번째 댓글은 점수 없음');
+  await call('POST', '/posts/' + c1 + '/comments', A.t, { body: '고마워요. 즐거운 나들이 되세요' });
   ok(await pts(A.t) === 5, '내 코스에 내 댓글은 점수 없음');
   r = await call('GET', '/me', A.t);
   ok(r.data.new_list && r.data.new_list.some(c => c.post_id === c1 && c.post_cat === 'course'), 'MY 내 코스의 새 댓글(post_cat)');
 
-  // 지우기: 남의 댓글이 달린 코스는 못 지움, 아니면 지움
-  r = await call('DELETE', '/posts/' + c1, A.t);
-  ok(r.status === 409 && r.data.error === 'has_answers', '남의 댓글이 달린 코스는 지우기 막기');
+  // 계급 점검(12-02 운영자 "특히 계급제도 관련해서는 더 꼼꼼히"): 10자 안 되는 댓글은 점수 없음 · 댓글 점수는 하루 3개 코스까지
+  const cc = [];
+  for (let i = 0; i < 3; i++) { r = await call('POST', '/courses', C.t, base({ title: '제주 코스 ' + i + ' ' + stamp, sido: 'jeju', area: '제주' })); ok(r.data.ok, '셋째 아빠 코스 ' + i); cc.push(r.data.id); }
+  ok(await pts(C.t) === 3, '같은 날 코스 셋은 3점');
+  r = await call('POST', '/posts/' + cc[0] + '/comments', B.t, { body: '좋아요!' });
+  ok(r.data.ok && r.data.gained === 0 && await pts(B.t) === before + 1, '10자 안 되는 댓글은 점수 없음');
+  r = await call('POST', '/posts/' + cc[0] + '/comments', B.t, { body: '아이가 정말 좋아했어요. 추천해요' });
+  ok(r.data.gained === 1 && await pts(B.t) === before + 2, '같은 코스에 10자 넘는 댓글을 달면 1점');
+  r = await call('POST', '/posts/' + cc[1] + '/comments', B.t, { body: '주차장이 넓어서 편했어요 정말로' });
+  ok(r.data.gained === 1 && await pts(B.t) === before + 3, '오늘 셋째 코스 댓글 1점');
+  r = await call('POST', '/posts/' + cc[2] + '/comments', B.t, { body: '비 오는 날 가기 좋은 곳이네요' });
+  ok(r.data.ok && r.data.gained === 0 && await pts(B.t) === before + 3, '오늘 넷째 코스 댓글은 점수 없음(하루 3개)');
+  // 이용이 제한된 계정이 단 ☆는 세지 않는다. ☆를 끄면 빠진다
+  const D = await dad('코스라', 4);
+  r = await call('POST', '/favs', D.t, { kind: 'course', ref: String(c1), on: true });
+  ok(r.data.n === 3 && await pts(A.t) === 7, '다른 아빠 ☆ 하나 더 2점');
+  localSql('UPDATE users SET blocked = 1 WHERE id = ' + D.id);
+  ok(await pts(A.t) === 5, '이용이 제한된 계정의 ☆는 점수에서 빠짐');
+  localSql('UPDATE users SET blocked = 0 WHERE id = ' + D.id);
+  ok(await pts(A.t) === 7, '제한을 풀면 다시 셈');
+  r = await call('POST', '/favs', D.t, { kind: 'course', ref: String(c1), on: false });
+  ok(r.data.on === false && r.data.n === 2 && await pts(A.t) === 5, '☆를 끄면 2점 빠짐');
+
+  // 지우기: 댓글 없는 코스
   r = await call('DELETE', '/posts/' + c3, A.t);
   ok(r.data.ok, '댓글 없는 코스 지우기');
   r = await call('GET', '/posts/' + c3, B.t);
@@ -192,6 +230,19 @@ try {
   ok(!r.data.courses.some(x => x.uid === A.id), '차단한 아빠의 코스 숨김');
   r = await call('GET', '/courses/regions', C.t);
   ok((r.data.regions.gyeonggi || 0) === regC - 1, '지역 수에서도 빠짐');
+
+  // 코스는 남의 댓글이 달려도 글쓴이가 지운다(12-02, 질문은 has_answers로 막힘). 그 코스의 점수 · ☆도 빠진다
+  const bBefore = await pts(B.t);
+  r = await call('DELETE', '/posts/' + c1, B.t);
+  ok(r.status === 403, '남의 코스는 못 지움');
+  r = await call('DELETE', '/posts/' + c1, A.t);
+  ok(r.data.ok, '남의 댓글이 달린 내 코스 지우기');
+  ok(await pts(A.t) === 0, '지운 코스의 코스 · ☆ 점수 빠짐');
+  ok(await pts(B.t) === bBefore, '지운 코스의 댓글이 빠져도 오늘 다른 코스 댓글이 하루 3개 안에서 셈');
+  r = await call('GET', '/me', B.t);
+  ok(!r.data.favs.course.some(x => x.id === c1), '지운 코스는 즐겨찾기에서도 빠짐');
+  r = await call('PUT', '/courses/' + c1, A.t, base());
+  ok(r.status === 404, '지운 코스는 못 고침');
 
   console.log('코스 시험 통과 ' + n + '건');
 } finally { mock.server.close(); }

@@ -62,7 +62,7 @@
   };
   if (CM) Object.assign(MSG, {
     verify: '코스는 가입한 아빠만 보고 올리기 가능', not_found: '코스를 찾을 수 없음(지워졌을 수 있음)', comment_len: '댓글은 1~1000자로 적기',
-    has_answers: '다른 아빠의 댓글이 달린 코스는 지우기 불가. 꼭 지워야 하면 운영자 메일로 요청', own: '내가 올린 것은 신고 불가', user_blocked: '차단한 아빠의 코스'
+    forbidden: '내가 올린 코스만 고치거나 지우기 가능', own: '내가 올린 것은 신고 불가', user_blocked: '차단한 아빠의 코스'
   });
   // 개인정보 거르기에 걸렸을 때 무엇을 고칠지(server/private.js RULES의 kind)
   const PRIVATE_FIX = { phone: '전화번호는 적지 않기', email: '메일 주소는 적지 않기', addr: '집 동 · 호수는 적지 않기', school: '어린이집 · 학교 이름은 적지 않기', date: '날짜는 적지 않기(순서와 머문 시간만)', link: '카카오맵 · 네이버지도 말고 다른 링크는 넣지 않기' };
@@ -119,6 +119,7 @@
     { name: '민방위', at: 1000, days: 365, line: '후배 아빠들은 제가 챙깁니다.', pass: '하루' }
   ];
   const INVITE_PTS = 10, INVITE_PTS_MAX = 10;     // server/app.js와 같게(11-05 운영자 "다른 아빠들을 초대하면 진급 포인트가 올라가는 제도")
+  const C_CMT_MIN = 10, C_CMT_DAY = 3;            // 코스 댓글 점수: 10자 이상 · 하루 3개까지(12-02, server/app.js와 같게)
   const rankLevel = (pts, days) => { let i = 0; while (RANKS[i + 1] && pts >= RANKS[i + 1].at && days >= RANKS[i + 1].days) i++; return i; };
   const serviceDays = t => Math.max(0, Math.floor((Date.now() - new Date(t).getTime()) / 86400000)) || 0;
   // 계급장 그림: 그런 이모지가 없어 직접 그렸다. 작대기 1~4개(이병~병장) · 얼룩무늬(예비군복) · 노란 바탕 삼각형(민방위)
@@ -257,6 +258,7 @@
     listCourses: p => remote.call('GET', '/courses' + qs(p)),
     courseRegions: () => remote.call('GET', '/courses/regions'),
     createCourse: b => remote.call('POST', '/courses', b),
+    updateCourse: (id, b) => remote.call('PUT', '/courses/' + id, b),
     fav: (kind, ref, on) => remote.call('POST', '/favs', { kind, ref: String(ref), on: !!on }),
     listPosts: p => remote.call('GET', '/posts' + qs(p)),
     getPost: (id, first) => remote.call('GET', '/posts/' + id + (first ? '?v=1' : '')),     // first = 이 기기에서 처음 여는 질문(조회수 +1)
@@ -321,7 +323,7 @@
     need() { const u = this.user(); if (!u) throw new ApiError('login', 401); return u; },
     needDad() { const u = this.need(); if (!u.verified) throw new ApiError('verify', 403); return u; },
     // 계급 점수: server/app.js POINTS와 같은 셈
-    // 12-02 코스 지도판: 질문은 그대로 세고(cat != course), 코스 3점(하루 1번) · 내 코스에 남이 단 ☆ 2점 · 남의 코스 첫 댓글 1점(하루 5개)을 더한다
+    // 12-02 코스 지도판: 질문은 그대로 세고(cat != course), 코스 3점(하루 1번) · 내 코스에 남이 단 ☆ 2점 · 남의 코스 첫 댓글 1점(10자 이상, 하루 3개)을 더한다
     points(uid) {
       const d = this.db, live = d.posts.filter(p => !p.deleted), byId = {}; live.forEach(p => { byId[p.id] = p; });
       const isC = p => p.cat === 'course', cs = d.comments.filter(c => !c.deleted && byId[c.post_id]);
@@ -329,14 +331,14 @@
       const perDay = list => { const o = {}; list.forEach(t => { const k = kst(t); o[k] = (o[k] || 0) + 1; }); return o; };
       const sumMin = (o, m) => Object.keys(o).reduce((s, k) => s + Math.min(o[k], m), 0);
       const fq = {}, fc = {};
-      cs.filter(c => c.user_id === uid && byId[c.post_id].user_id !== uid).forEach(c => { const f = isC(byId[c.post_id]) ? fc : fq; if (!f[c.post_id] || c.created < f[c.post_id]) f[c.post_id] = c.created; });
-      const favGot = (d.favs || []).filter(f => f.kind === 'course' && f.user_id !== uid && byId[+f.ref] && isC(byId[+f.ref]) && byId[+f.ref].user_id === uid).length;
+      cs.filter(c => c.user_id === uid && byId[c.post_id].user_id !== uid && (!isC(byId[c.post_id]) || len(c.body) >= C_CMT_MIN)).forEach(c => { const f = isC(byId[c.post_id]) ? fc : fq; if (!f[c.post_id] || c.created < f[c.post_id]) f[c.post_id] = c.created; });
+      const favGot = (d.favs || []).filter(f => f.kind === 'course' && f.user_id !== uid && !this.u(f.user_id).blocked && byId[+f.ref] && isC(byId[+f.ref]) && byId[+f.ref].user_id === uid).length;
       return 3 * sumMin(perDay(live.filter(p => p.user_id === uid && !isC(p)).map(p => p.created)), 2)
         + 2 * sumMin(perDay(Object.values(fq)), 5)
         + new Set(cs.filter(c => c.user_id !== uid && byId[c.post_id].user_id === uid && !isC(byId[c.post_id])).map(c => c.post_id + ':' + c.user_id)).size
         + 3 * new Set(live.filter(p => p.user_id === uid && isC(p)).map(p => kst(p.created))).size
         + 2 * favGot
-        + sumMin(perDay(Object.values(fc)), 5);
+        + sumMin(perDay(Object.values(fc)), C_CMT_DAY);
     },
     rank(uid) { return rankLevel(this.points(uid), serviceDays(this.u(uid).created)); },
     card(p) { const d = this.db; return { id: p.id, cat: p.cat, age: p.age || '', title: p.title, preview: p.body.slice(0, 140), created: p.created, comments: d.comments.filter(c => c.post_id === p.id && !c.deleted).length, nick: this.u(p.user_id).nick, uid: p.user_id, badge: this.badge(p.user_id), rank: this.rank(p.user_id) }; },
@@ -383,7 +385,19 @@
       return { ok: true, regions, total: Object.values(regions).reduce((s, n) => s + n, 0) };
     },
     async createCourse(b) {
-      const u = this.needDad(), d = this.db;
+      const u = this.needDad(), d = this.db, was = this.points(u.id), f = this.courseFields(b);
+      const post = { id: d.seq.post++, user_id: u.id, cat: 'course', age: f.age, title: f.title, body: f.note, created: new Date().toISOString(), deleted: null, course: f.course };
+      d.posts.push(post); this.save();
+      return { ok: true, id: post.id, rank: this.rank(u.id), gained: Math.max(0, this.points(u.id) - was) };
+    },
+    // 코스 고치기: 서버 updateCourse와 같게(글쓴이만, 올린 날 · 점수는 그대로)
+    async updateCourse(id, b) {
+      const u = this.needDad(), p = this.db.posts.find(x => x.id === id && x.cat === 'course' && !x.deleted);
+      if (!p) throw new ApiError('not_found', 404); if (p.user_id !== u.id) throw new ApiError('forbidden', 403);
+      const f = this.courseFields(b); p.age = f.age; p.title = f.title; p.body = f.note; p.course = f.course; this.save();
+      return { ok: true, id };
+    },
+    courseFields(b) {
       const title = clean(b.title, 200), note = clean(b.body, 1000), area = clean(b.area, 40).replace(/\s+/g, ' '), tags = Array.from(new Set(b.tags || [])), raw = b.stops || [];
       if (len(title) < C_LIM.title[0] || len(title) > C_LIM.title[1]) throw new ApiError('c_title');
       if (len(note) > C_LIM.note[1]) throw new ApiError('c_note');
@@ -401,9 +415,7 @@
         return { name, link, stay, tip };
       });
       const pv = findPrivate([title, note, area].concat(stops.map(s => s.name + '\n' + s.tip)).join('\n')); if (pv) throw privErr(pv);
-      const post = { id: d.seq.post++, user_id: u.id, cat: 'course', age: b.age || '', title, body: note, created: new Date().toISOString(), deleted: null, course: { sido: b.sido, area, when: b.when || '', tags, stops } };
-      d.posts.push(post); this.save();
-      return { ok: true, id: post.id, rank: this.rank(u.id) };
+      return { title, note, age: b.age || '', course: { sido: b.sido, area, when: b.when || '', tags, stops } };
     },
     async fav(kind, ref, on) {
       const u = this.needDad(), d = this.db; ref = String(ref); d.favs = d.favs || [];
@@ -467,15 +479,16 @@
     },
     async deletePost(id) {
       const u = this.need(); const p = this.db.posts.find(x => x.id === id && !x.deleted); if (!p) throw new ApiError('not_found', 404); if (p.user_id !== u.id) throw new ApiError('forbidden', 403);
-      if (this.db.comments.some(c => c.post_id === id && !c.deleted && c.user_id !== p.user_id)) throw new ApiError('has_answers', 409);     // 서버와 같게(11-13)
-      p.deleted = new Date().toISOString(); this.save(); return { ok: true };
+      if (p.cat !== 'course' && this.db.comments.some(c => c.post_id === id && !c.deleted && c.user_id !== p.user_id)) throw new ApiError('has_answers', 409);     // 서버와 같게(11-13, 코스는 12-02부터 지울 수 있음)
+      p.deleted = new Date().toISOString(); this.db.favs = (this.db.favs || []).filter(f => !(f.kind === 'course' && f.ref === String(id))); this.save(); return { ok: true };
     },
     async addComment(id, body) {
       const u = this.needDad(); body = clean(body, 2000); if (len(body) < 1 || len(body) > LIM.comment[1]) throw new ApiError('comment_len');
       const d = this.db, post = d.posts.find(x => x.id === id && !x.deleted); if (!post) throw new ApiError('not_found', 404);
       if (post.cat === 'course') { const pv = findPrivate(body); if (pv) throw privErr(pv); }
+      const was = this.points(u.id);
       const c = { id: d.seq.comment++, post_id: id, user_id: u.id, body, created: new Date().toISOString(), deleted: null }; d.comments.push(c); this.save();
-      return { ok: true, comment: { id: c.id, body, created: c.created, nick: u.nick, uid: u.id, badge: 'dad', rank: this.rank(u.id) } };
+      return { ok: true, gained: Math.max(0, this.points(u.id) - was), comment: { id: c.id, body, created: c.created, nick: u.nick, uid: u.id, badge: 'dad', rank: this.rank(u.id) } };
     },
     async deleteComment(id) { const u = this.need(); const c = this.db.comments.find(x => x.id === id && !x.deleted); if (!c) throw new ApiError('not_found', 404); if (c.user_id !== u.id) throw new ApiError('forbidden', 403); c.deleted = new Date().toISOString(); this.save(); return { ok: true }; },
     async verifyCode(code) { const u = this.need(); if (String(code || '').replace(/[^A-Za-z0-9]/g, '').length < 4) throw new ApiError('code_bad'); u.verified = true; u.how = 'invite'; this.save(); return { ok: true, user: pub(u) }; },
@@ -638,7 +651,7 @@
       if (s[0] === 'courses') return { name: 'courses' };
       if (s[0] === 'c' && /^\d+$/.test(s[1] || '')) return { name: 'course', id: +s[1] };
       if (s[0] === 'p' && /^\d+$/.test(s[1] || '')) return { name: 'redir', to: '#/c/' + s[1] };     // 코스도 글이라 옛 꼴 주소로 와도 코스로(질문이면 코스 화면이 '찾을 수 없음')
-      if (s[0] === 'cwrite') return { name: 'cwrite' };
+      if (s[0] === 'cwrite') return { name: 'cwrite', edit: /^\d+$/.test(s[1] || '') ? +s[1] : 0 };     // #/cwrite/<번호> = 내 코스 고치기
       if (s[0] === 'map') return { name: 'map' };
       // 가이드 = 아빠들이 자주 찾는 질문(qa-data.js). #/guide/<주제> · #/qa/<질문 id>. 옛 가이드 글 주소(#/g/…)는 가이드로
       if (s[0] === 'guide') return s[1] && !QA_T[s[1]] ? { name: 'redir', to: '#/guide' } : { name: 'guide', cat: s[1] || '' };
@@ -675,7 +688,7 @@
       else if (r.name === 'guide') { if (CM) renderCMGuide(r.cat, r.open); else renderGuide(r.cat); }
       else if (r.name === 'courses') await renderCourses();
       else if (r.name === 'course') await renderCourse(r.id);
-      else if (r.name === 'cwrite') renderCWrite();
+      else if (r.name === 'cwrite') await renderCWrite(r.edit);
       else if (r.name === 'map') await renderMap();
       else if (r.name === 'guideage') renderGuideAge(r.key);
       else if (r.name === 'garticle') renderGuideItem(r.id);
@@ -2067,7 +2080,8 @@
       + '<details class="rkhow"><summary>진급 규칙과 점수 얻는 법</summary><ul><li>진급은 점수와 복무 기간을 <b>둘 다</b> 채워야 함</li>'
       + (FOLD_EXTRA ? '' : '<li>아빠 초대 <b>' + INVITE_PTS + '점</b> (그 아빠가 글이나 댓글을 쓰면, ' + INVITE_PTS_MAX + '명까지)</li>')
       // 코스 지도판의 점수(12-02 운영자 "계급도 코스를 얼마나 많이 올렸느냐에 따라 … 반응? 댓글?" → 창의 안에서 '다녀왔어요'만 뺌). 예전 질문 · 답 점수는 그대로 남는다
-      + (CM ? '<li>코스 올리기 <b>3점</b> (하루 1개까지)</li><li>내 코스를 다른 아빠가 ☆ 즐겨찾기 <b>2점</b></li><li>다른 아빠 코스에 댓글 <b>1점</b> (코스마다 1번, 하루 5개까지)</li><li>예전 질문 · 답 점수는 그대로</li><li>지운 코스 · 댓글은 빠짐</li>'
+      // 12-02 계급 점검: 댓글 점수는 10자 이상 · 하루 3개까지, 이용이 제한된 계정의 ☆는 빠짐
+      + (CM ? '<li>코스 올리기 <b>3점</b> (하루 1개까지)</li><li>내 코스를 다른 아빠가 ☆ 즐겨찾기 <b>2점</b> (아빠마다 1번)</li><li>다른 아빠 코스에 ' + C_CMT_MIN + '자 이상 댓글 <b>1점</b> (코스마다 1번, 하루 ' + C_CMT_DAY + '개까지)</li><li>코스를 고쳐도 점수는 그대로</li><li>지운 코스 · 댓글, ☆를 끈 것은 빠짐</li><li>예전 질문 · 답 점수는 그대로</li>'
         : '<li>질문하기 <b>3점</b> (하루 2개까지)</li><li>다른 아빠 질문에 답 <b>2점</b> (질문마다 1번, 하루 5개까지)</li><li>내 질문에 다른 아빠 답 <b>1점</b> (질문마다 사람당 1번)</li><li>지운 질문·답은 빠짐</li>')
       + (FOLD_EXTRA ? '' : '<li>외출증: 일병 <b>30분</b> · 상병 <b>1시간</b> · 병장 <b>2시간</b> · 예비군 <b>반나절</b> · 민방위 <b>하루</b></li>') + '</ul></details></section>';
   }
@@ -2884,7 +2898,7 @@
       + (rN.courses.length ? rN.courses.map(ccard).join('') : '<a class="notice vcta" href="#/cwrite" style="margin-top:0"><span class="e">🗺️</span><span>아직 코스 없음. <b>첫 코스 올리기</b></span></a>');
     const ids = rN.courses.map(x => x.id), fav = rF.courses.filter(x => ids.indexOf(x.id) < 0).slice(0, 3);
     $('#hMore').innerHTML = (fav.length ? '<div class="sec"><h2>즐겨찾기 많은 코스</h2></div><div class="list">' + fav.map(ccard).join('') + '</div>' : '')
-      + '<div class="sec"><h2>나가기 전에</h2><a class="all" href="#/guide">자주 찾는 질문 →</a></div><div class="glist" style="margin-top:0">' + ['q-out-pack', 'q-safe-carseat'].map(qaOf).filter(Boolean).map(qaRow).join('') + '</div>';
+      + '<div class="sec"><h2>나가기 전에</h2><a class="all" href="#/guide">자주 찾는 질문 →</a></div><div class="glist" style="margin-top:0">' + ['q-safe-carseat', 'q-safe-carrier'].map(qaOf).filter(Boolean).map(qaRow).join('') + '</div>';
   }
 
   // 코스 목록(#/courses): 지역 · 나이 · 태그 · 검색
@@ -2941,23 +2955,26 @@
     if (btn) btn.hidden = !cState.next;
   }
 
-  // 지도(12-02 시안 화면 3): 카카오 지도 열쇠가 아직 없어 시도 칸 지도로 둔다. 칸을 누르면 그 지역 코스. 장소마다 지도 앱으로 가는 단추는 코스 안에
-  // [행, 열, 열 너비, 행 높이] — 우리나라 모양을 대강 따른 칸
-  const MAP_GRID = { incheon: [1, 1], seoul: [1, 2], gangwon: [1, 3, 2], gyeonggi: [2, 1, 2], chungbuk: [2, 3], gyeongbuk: [2, 4], chungnam: [3, 1], sejong: [3, 2], daejeon: [3, 3], daegu: [3, 4],
-    jeonbuk: [4, 1, 2], gyeongnam: [4, 3, 1, 2], ulsan: [4, 4], gwangju: [5, 1], jeonnam: [5, 2], busan: [5, 4], jeju: [6, 1, 2] };
+  // 지도(12-02 시안 화면 3): 카카오 지도 열쇠가 아직 없어 시도 고르기로 둔다. 누르면 그 지역 코스. 장소마다 지도 앱으로 가는 단추는 코스 안에
+  // 같은 날 운영자 "이건 왜이렇게 난해하지?" → 나라 모양을 흉내 낸 크기 다른 칸(경기 · 강원 두 칸, 경남 두 줄)을 버리고, 권역마다 한 줄씩 같은 크기 단추로
+  const MAP_GROUPS = [['수도권', ['seoul', 'incheon', 'gyeonggi']], ['강원', ['gangwon']], ['충청', ['daejeon', 'sejong', 'chungbuk', 'chungnam']],
+    ['전라', ['gwangju', 'jeonbuk', 'jeonnam']], ['경상', ['busan', 'daegu', 'ulsan', 'gyeongbuk', 'gyeongnam']], ['제주', ['jeju']]];
   async function renderMap() {
     setTab('map'); bar(brandBar());
     if (!canRead()) { renderCMJoin(); return; }
     fab.hidden = false;
     const seq = renderSeq, pick = cState.sido;
-    view.innerHTML = '<section class="pad">' + pageHead('📍', '코스 지도', '지역을 누르면 그 지역 코스')
-      + '<div class="kmap" id="kmap" role="group" aria-label="시도 고르기">' + SIDO_LIST.map(x => { const g = MAP_GRID[x[0]]; return '<button type="button" class="kt' + (x[0] === pick ? ' on' : '') + '" data-s="' + x[0] + '" style="grid-row:' + g[0] + ' / span ' + (g[3] || 1) + ';grid-column:' + g[1] + ' / span ' + (g[2] || 1) + '" aria-pressed="' + (x[0] === pick) + '"><b>' + x[1] + '</b><i data-n="' + x[0] + '"></i></button>'; }).join('') + '</div>'
+    const kt = (s, name) => '<button type="button" class="kt' + (s === pick ? ' on' : '') + '" data-s="' + s + '" aria-pressed="' + (s === pick) + '"><b>' + name + '</b><i data-n="' + (s || 'all') + '"></i></button>';
+    view.innerHTML = '<section class="pad">' + pageHead('📍', '코스 지도', '지역을 고르면 그 지역 코스')
+      + '<div class="kmap" id="kmap" role="group" aria-label="지역 고르기">'
+      + '<div class="krow"><span class="kg">전체</span><div class="kts">' + kt('', '전국') + '</div></div>'
+      + MAP_GROUPS.map(g => '<div class="krow"><span class="kg">' + g[0] + '</span><div class="kts">' + g[1].map(s => kt(s, SIDO[s])).join('') + '</div></div>').join('') + '</div>'
       + '<p class="cnote">숫자는 올라온 코스 수. 장소마다 카카오맵 · 네이버지도로 가는 단추는 코스 안에.</p>'
       + '<div id="mapList"></div></section>';
     window.scrollTo(0, 0);
     $('#kmap').addEventListener('click', ev => {
       const b = ev.target.closest('[data-s]'); if (!b) return;
-      const s = b.dataset.s === cState.sido ? '' : b.dataset.s;
+      const s = b.dataset.s;
       cState.sido = s; store.set('csido', s); cState.list = [];
       $$('#kmap .kt').forEach(x => { const on = x.dataset.s === s; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
       loadMapList();
@@ -2965,7 +2982,7 @@
     try {
       const r = await api('courseRegions');
       if (seq !== renderSeq) return;
-      $$('#kmap [data-n]').forEach(i => { const n = r.regions[i.dataset.n] || 0; i.textContent = n; i.parentNode.classList.toggle('zero', !n); });
+      $$('#kmap [data-n]').forEach(i => { const n = i.dataset.n === 'all' ? r.total : r.regions[i.dataset.n] || 0; i.textContent = n; i.parentNode.classList.toggle('zero', !n); });
     } catch (e) { if (seq !== renderSeq) return; if (readDenied(e)) { renderCMJoin(); return; } fail(e); }
     loadMapList();
   }
@@ -2987,10 +3004,10 @@
     const kakao = k === 'kakao' ? s.link : 'https://map.kakao.com/link/search/' + q, naver = k === 'naver' ? s.link : 'https://map.naver.com/p/search/' + q;
     return '<div class="mapbtns"><a class="mk kakao" href="' + esc(kakao) + '" target="_blank" rel="noopener">카카오맵' + (k === 'kakao' ? '' : ' 검색') + '</a><a class="mk naver" href="' + esc(naver) + '" target="_blank" rel="noopener">네이버지도' + (k === 'naver' ? '' : ' 검색') + '</a></div>';
   }
-  // 이 코스 갈 때 볼 질문: 자주 찾는 질문에서 태그 · 나이로 두 개
+  // 이 코스 갈 때 볼 질문: 자주 찾는 질문의 안전 · 용품에서 아이 나이로(초등부터는 없음)
   function courseGuides(p) {
-    const tags = (p.course && p.course.tags) || [];
-    return ['q-out-pack', tags.indexOf('rain') >= 0 || tags.indexOf('indoor') >= 0 ? 'q-out-rain' : p.age === 'baby' || p.age === 'expect' ? 'q-out-baby' : 'q-safe-carseat'].map(qaOf).filter(Boolean);
+    const ids = p.age === 'expect' || p.age === 'baby' ? ['q-safe-carseat', 'q-safe-carrier'] : p.age === 'kid' ? ['q-safe-carseat', 'q-safe-stroller'] : [];
+    return ids.map(qaOf).filter(Boolean);
   }
   async function renderCourse(id) {
     setTab('courses');
@@ -3014,8 +3031,10 @@
     }
     const p = r.post, c = p.course;
     if (p.cat !== 'course' || !c) { app.classList.remove('composing'); view.innerHTML = '<section class="pad">' + empty('코스를 찾을 수 없음', '지워졌거나 주소가 틀림') + '</section>'; return; }
-    const answered = (r.comments || []).some(x => x.uid !== p.uid), canDel = me && (me.role === 'admin' || (p.uid === me.id && !answered));
-    $('#postAct').innerHTML = (canDel ? '<button type="button" class="abtn danger" id="delPost">삭제</button>' : '')
+    // 내 코스는 댓글이 달려도 고치고 지울 수 있다(12-02 양쪽 입장 점검: 다닌 곳 · 동네가 담긴 글이라)
+    const mine = !!me && p.uid === me.id, canDel = me && (me.role === 'admin' || mine);
+    $('#postAct').innerHTML = (mine && canWrite() ? '<a class="abtn ghosty" href="#/cwrite/' + p.id + '">고치기</a>' : '')
+      + (canDel ? '<button type="button" class="abtn danger" id="delPost">삭제</button>' : '')
       + (me && p.uid !== me.id && canWrite() ? '<button type="button" class="abtn ghosty" data-report="post" data-rid="' + p.id + '">신고</button>' : '')
       + (canBlock(p) ? '<button type="button" class="abtn ghosty" data-block="' + p.uid + '" data-bnick="' + esc(p.nick) + '">차단</button>' : '');
     favNote('course', p.id, p.faved);
@@ -3029,7 +3048,7 @@
         + (s.stay || s.tip ? '<p>' + [stayText(s.stay), esc(s.tip)].filter(Boolean).join(' · ') + '</p>' : '') + stopLinks(s, c) + '</div></li>').join('') + '</ol>'
       + (total ? '<p class="cnote">머문 시간 합계 ' + stayText(total) + ' · 이동 시간은 빠짐</p>' : '')
       + '</article>'
-      + '<div class="sec"><h2>이 코스 갈 때 볼 질문</h2></div><div class="glist" style="margin-top:0">' + courseGuides(p).map(qaRow).join('') + '</div>'
+      + (courseGuides(p).length ? '<div class="sec"><h2>이 코스 갈 때 볼 질문</h2></div><div class="glist" style="margin-top:0">' + courseGuides(p).map(qaRow).join('') + '</div>' : '')
       + '<div class="sec"><h2>댓글 <span id="cmtN">' + r.comments.length + '</span></h2><small class="note">다녀온 아빠들의 한마디</small></div>'
       + '<div class="cmts" id="cmts">' + (r.comments.length ? r.comments.map(cmtItem).join('') : empty('아직 댓글 없음', '다녀왔거나 궁금한 점 남기기')) + '</div>'
       + '<div class="about qnote">문 여는 시간 · 요금 · 쉬는 날은 가기 전에 지도 앱에서 확인.<br><b>전화번호 · 집 주소 · 날짜 · 아이 이름은 적지 않기.</b> 욕설 · 광고는 올리기 불가.</div>'
@@ -3051,7 +3070,7 @@
         ta.value = ''; delete cmtDrafts[dk]; autosize(ta);
         const box = $('#cmts'); if (box.querySelector('.empty')) box.innerHTML = '';
         box.insertAdjacentHTML('beforeend', cmtItem(rr.comment)); $('#cmtN').textContent = box.querySelectorAll('.cmt-item').length;
-        cState.list = []; if (!noteRank(rr.comment.rank)) toast('댓글 등록 완료');
+        cState.list = []; if (!noteRank(rr.comment.rank)) toast('댓글 등록 완료' + (rr.gained > 0 ? ' · +' + rr.gained + '점' : ''));
         $('#c' + rr.comment.id).scrollIntoView({ block: 'nearest' });
       } catch (e) { fail(e, submit); }
       finally { btn.disabled = false; }
@@ -3059,7 +3078,8 @@
     form.addEventListener('submit', ev => { ev.preventDefault(); submit(); });
     const del = $('#delPost');
     if (del) del.addEventListener('click', async () => {
-      if (!confirm('이 코스 지우기(장소와 댓글 내용이 바로 지워지고 되돌릴 수 없음)')) return;
+      const others = $$('#cmts .cmt-item').length;
+      if (!confirm('이 코스 지우기\n장소 · 한마디' + (others ? ' · 달린 댓글 ' + others + '개' : '') + '가 바로 지워지고 되돌릴 수 없음.' + (mine ? '\n이 코스로 받은 점수도 빠짐.' : ''))) return;
       try { await api('deletePost', id); cState.list = []; favNote('course', id, false); toast('코스 삭제 완료'); go('#/courses', true); } catch (e) { fail(e); }
     });
   }
@@ -3074,12 +3094,25 @@
     while (d.stops.length < C_LIM.stops[0]) d.stops.push(blankStop());
     return d;
   }
-  function renderCWrite() {
+  // edit = 고칠 코스 번호(내 코스만). 고칠 때는 올린 내용을 채워 두고, 이 기기의 쓰던 것(cdraft)은 건드리지 않는다
+  async function renderCWrite(edit) {
     setTab('courses');
     if (!canWrite()) { bar(brandBar()); renderCMJoin(); return; }
     app.classList.add('notab');
-    bar(backBtn('#/courses') + '<div class="fill atitle">코스 올리기</div><button class="abtn" id="submitTop" type="submit" form="cform">올리기</button>');
-    const d = cDraft(), save = () => store.set('cdraft', d);
+    const word = edit ? '고치기 완료' : '올리기';
+    bar(backBtn(edit ? '#/c/' + edit : '#/courses') + '<div class="fill atitle">' + (edit ? '코스 고치기' : '코스 올리기') + '</div><button class="abtn" id="submitTop" type="submit" form="cform">' + word + '</button>');
+    let d;
+    if (edit) {
+      view.innerHTML = '<section class="pad"><div class="loading">불러오는 중…</div></section>';
+      const seq = renderSeq;
+      let r;
+      try { r = await api('getPost', edit, false); } catch (e) { if (seq !== renderSeq) return; view.innerHTML = '<section class="pad">' + empty('코스를 찾을 수 없음', '지워졌거나 주소가 틀림') + '</section>'; if (!(e && e.code === 'not_found')) fail(e); return; }
+      if (seq !== renderSeq) return;
+      const p = r.post, c = p.course;
+      if (p.cat !== 'course' || !c || !me || p.uid !== me.id) { view.innerHTML = '<section class="pad">' + empty('내가 올린 코스만 고치기 가능', '코스 화면으로 돌아가기') + '</section>'; return; }
+      d = { title: p.title, sido: c.sido, area: c.area, age: p.age || '', when: c.when || '', tags: (c.tags || []).slice(), body: p.body || '', stops: c.stops.map(s => Object.assign(blankStop(), s)) };
+    } else d = cDraft();
+    const save = () => { if (!edit) store.set('cdraft', d); };
     const pick = (id, items, on) => '<div class="catpick cpick" id="' + id + '">' + items.map(x => '<button type="button" class="chip' + (on(x[0]) ? ' on' : '') + '" data-v="' + x[0] + '" aria-pressed="' + !!on(x[0]) + '">' + x[1] + '</button>').join('') + '</div>';
     const linkHint = v => { const m = mapLink(v); return m === null ? '<span class="bad">카카오맵 · 네이버지도 공유 링크만 받음</span>' : m ? '<span class="ok">✓ 지도 링크 확인</span>' : '카카오맵 · 네이버지도에서 장소 → 공유 → 링크 복사'; };
     const stopBox = (s, i) => '<div class="stopbox" data-i="' + i + '"><div class="sh"><span class="dot">' + (i + 1) + '</span><input class="inp sname" maxlength="30" placeholder="장소 이름 (예: 어린이박물관)" aria-label="' + (i + 1) + '번째 장소 이름" autocomplete="off" value="' + esc(s.name) + '">'
@@ -3102,8 +3135,9 @@
       + '<label class="lbl" for="cNote">한마디 <small class="opt">없어도 됨</small></label><textarea class="inp" id="cNote" rows="3" maxlength="300" placeholder="주차 · 화장실 · 아이 반응 같은 것">' + esc(d.body) + '</textarea>'
       + '<div class="draft"><span>🗓️</span><span>날짜는 적지 않고 순서와 머문 시간만. 사진은 올릴 수 없음.</span></div>'
       + PROMISE
+      + (edit ? '<p class="cnote">고쳐도 올린 날 · 받은 점수 · ☆ · 댓글은 그대로.</p>' : '')
       + '<div class="warn" id="cWarn" hidden></div><div class="err" id="cErr" hidden></div>'
-      + '<button type="submit" class="btn primary" id="cGo" style="margin-top:16px">올리기</button></form>';
+      + '<button type="submit" class="btn primary" id="cGo" style="margin-top:16px">' + word + '</button></form>';
     const paintStops = () => { $('#cStops').innerHTML = d.stops.map(stopBox).join(''); $('#addStop').hidden = d.stops.length >= C_LIM.stops[1]; };
     paintStops();
     const warnNow = () => {
@@ -3159,10 +3193,13 @@
       showErr('');
       busy = true; $('#cGo').disabled = true;
       try {
-        const r = await api('createCourse', { title: d.title.trim(), body: d.body.trim(), sido: d.sido, area: d.area.trim(), age: d.age, when: d.when, tags: d.tags,
-          stops: d.stops.map(s => ({ name: s.name.trim(), link: mapLink(s.link) || '', stay: s.stay, tip: s.tip.trim() })) });
+        const body = { title: d.title.trim(), body: d.body.trim(), sido: d.sido, area: d.area.trim(), age: d.age, when: d.when, tags: d.tags,
+          stops: d.stops.map(s => ({ name: s.name.trim(), link: mapLink(s.link) || '', stay: s.stay, tip: s.tip.trim() })) };
+        if (edit) { await api('updateCourse', edit, body); cState.list = []; toast('코스 고치기 완료'); go('#/c/' + edit, true); return; }
+        const r = await api('createCourse', body);
         store.del('cdraft'); cState.list = [];
-        if (!noteRank(r.rank)) toast('코스 올리기 완료');
+        // 받은 점수를 알려 준다(12-02 계급 점검). 같은 날 두 번째 코스는 0점이라 그 까닭을 한 줄로. 운영 계정(rank null)은 점수 말 없이
+        if (!noteRank(r.rank)) toast('코스 올리기 완료' + (r.rank == null ? '' : r.gained > 0 ? ' · +' + r.gained + '점' : ' · 점수는 하루 1개까지(오늘 받음)'));
         go('#/c/' + r.id, true);
       } catch (e) {
         const code = e && e.code;
@@ -3319,7 +3356,7 @@
   // PC 오른쪽 칸(코스 지도판)
   function railCM(r) {
     const n = r.name, links = ids => '<div class="rlinks">' + ids.map(qaOf).filter(Boolean).map(qaLink).join('') + '</div>';
-    const out = '<section class="rbox"><h2>나가기 전에 볼 질문</h2>' + links(['q-out-pack', 'q-safe-carseat', 'q-out-rain']) + '<a class="btn line small" href="#/guide">자주 찾는 질문 전체</a></section>';
+    const out = '<section class="rbox"><h2>나가기 전에 볼 질문</h2>' + links(['q-safe-carseat', 'q-safe-carrier', 'q-safe-stroller']) + '<a class="btn line small" href="#/guide">자주 찾는 질문 전체</a></section>';
     const dads = '<section class="rbox"><h2>아빠단 찾기</h2><p class="rnote">전국 ' + DADS.items.length + '곳 · 공공 · 민간 · 자발 모임</p><a class="btn line small" href="#/dads">아빠단 보기</a></section>';
     const write = canWrite() ? '<section class="rbox"><h2>다녀온 곳 나누기</h2><p class="rnote">장소 2곳 이상, 지도 링크로.</p><a class="btn primary small" href="#/cwrite">코스 올리기</a></section>' : '';
     if (n === 'me') return me ? '<div id="railMe"></div>' : out + dads;

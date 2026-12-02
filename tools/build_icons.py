@@ -43,18 +43,21 @@ def main():
     tmp = tempfile.mkdtemp(prefix='yk-icons-')
     try:
         shell = '<!doctype html><meta charset="utf-8"><body style="margin:0;width:%dpx;height:%dpx;overflow:hidden;background:%s">%s</body>'
-        for n in (192, 512):
+        only_og = sys.argv[1:] == ['og']      # python -X utf8 tools/build_icons.py og → 공유 그림만
+        for n in (() if only_og else (192, 512)):
             shoot(exe, shell % (n, n, 'transparent', svg_sized(P['tile'], n)), n, n, os.path.join(OUT, 'icon-%d.png' % n), True, tmp)
-        shoot(exe, shell % (180, 180, '#14213D', svg_sized(P['square'], 180)), 180, 180, os.path.join(OUT, 'apple-touch-icon.png'), False, tmp)
-        shoot(exe, shell % (512, 512, '#14213D', svg_sized(P['maskable'], 512)), 512, 512, os.path.join(OUT, 'maskable-512.png'), False, tmp)
+        if not only_og:
+            shoot(exe, shell % (180, 180, '#14213D', svg_sized(P['square'], 180)), 180, 180, os.path.join(OUT, 'apple-touch-icon.png'), False, tmp)
+            shoot(exe, shell % (512, 512, '#14213D', svg_sized(P['maskable'], 512)), 512, 512, os.path.join(OUT, 'maskable-512.png'), False, tmp)
         word = P['wordmark'].replace('<svg ', '<svg height="150" ', 1)
         og = ('<!doctype html><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700&display=swap" rel="stylesheet">'
               '<body style="margin:0;width:1200px;height:630px;overflow:hidden;background:%s;--bg:%s;color:%s;font-family:\'Noto Sans KR\',\'Malgun Gothic\',sans-serif;display:flex;align-items:center;gap:72px;padding:0 96px;box-sizing:border-box">'
               '<div style="flex:none;width:300px;height:300px">%s</div><div>%s'
-              '<p style="margin:30px 0 0;font-size:42px;font-weight:700;letter-spacing:-.02em">육아하는 아빠들의 동네</p>'
-              '<p style="margin:12px 0 0;font-size:25px;font-weight:500;color:%s;white-space:nowrap">육아휴직 급여 바로 계산 · 제도 안내 · 아빠끼리 솔직하게</p></div></body>') % (BG, BG, INK, svg_sized(P['tile'], 300), word, SUB)
+              # 12-02 코스 지도판: 앱 바 문구와 같게(운영자 "'아빠랑 나들이 코스 지도'로 변경"). 옛 문구는 '육아하는 아빠들의 동네 / 육아휴직 급여 바로 계산 · 제도 안내 · 아빠끼리 솔직하게'
+              '<p style="margin:30px 0 0;font-size:42px;font-weight:700;letter-spacing:-.02em">아빠랑 나들이 코스 지도</p>'
+              '<p style="margin:12px 0 0;font-size:25px;font-weight:500;color:%s;white-space:nowrap">아이랑 다녀온 곳을 코스로 · 자주 찾는 질문 · 전국 아빠단</p></div></body>') % (BG, BG, INK, svg_sized(P['tile'], 300), word, SUB)
         shoot(exe, og, 1200, 630, os.path.join(OUT, 'og.png'), False, tmp)
-        print('아이콘 5장 →', OUT)
+        print(('공유 그림' if only_og else '아이콘 5장') + ' →', OUT)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
