@@ -58,14 +58,14 @@
     // 코스(12-02). 서버 createCourse의 오류 이름과 같게
     private: '개인정보로 보이는 말이 있음. 지우고 다시 올리기', age: '아이 나이 다시 고르기',
     c_title: '코스 이름은 2~40자로 적기', c_note: '한마디는 300자까지', c_sido: '시도 고르기', c_area: '동네 이름은 한글로 10자까지(예: 수원)', c_tags: '태그는 4개까지',
-    c_stops: '장소는 2~5곳', c_name: '장소 이름은 1~30자로 적기', c_link: '지도 링크는 카카오맵 · 네이버지도의 공유 링크만', c_stay: '머문 시간 다시 고르기', c_tip: '한 줄 팁은 80자까지'
+    c_stops: '장소는 2~5곳', c_name: '장소 이름은 1~30자로 적기', c_link: '지도 링크는 네이버지도의 공유 링크만', place_off: '장소 찾기 준비 중. 지도 링크를 붙이거나 이름만 적기', place_bad: '장소 찾기 실패. 잠시 뒤 다시', place_short: '장소 이름을 두 글자 이상', c_stay: '머문 시간 다시 고르기', c_tip: '한 줄 팁은 80자까지'
   };
   if (CM) Object.assign(MSG, {
     verify: '코스는 가입한 아빠만 보고 올리기 가능', not_found: '코스를 찾을 수 없음(지워졌을 수 있음)', comment_len: '댓글은 1~1000자로 적기',
     forbidden: '내가 올린 코스만 고치거나 지우기 가능', own: '내가 올린 것은 신고 불가', user_blocked: '차단한 아빠의 코스'
   });
   // 개인정보 거르기에 걸렸을 때 무엇을 고칠지(server/private.js RULES의 kind)
-  const PRIVATE_FIX = { phone: '전화번호는 적지 않기', email: '메일 주소는 적지 않기', addr: '집 동 · 호수는 적지 않기', school: '어린이집 · 학교 이름은 적지 않기', date: '날짜는 적지 않기(순서와 머문 시간만)', link: '카카오맵 · 네이버지도 말고 다른 링크는 넣지 않기' };
+  const PRIVATE_FIX = { phone: '전화번호는 적지 않기', email: '메일 주소는 적지 않기', addr: '집 동 · 호수는 적지 않기', school: '어린이집 · 학교 이름은 적지 않기', date: '날짜는 적지 않기(순서와 머문 시간만)', link: '네이버지도 말고 다른 링크는 넣지 않기' };
   const privateText = e => (e && e.word ? '"' + e.word + '" · ' : '') + (PRIVATE_FIX[e && e.what] || MSG.private);
 
   // ----- 도구 -----
@@ -119,7 +119,6 @@
     { name: '민방위', at: 1000, days: 365, line: '후배 아빠들은 제가 챙깁니다.', pass: '하루' }
   ];
   const INVITE_PTS = 10, INVITE_PTS_MAX = 10;     // server/app.js와 같게(11-05 운영자 "다른 아빠들을 초대하면 진급 포인트가 올라가는 제도")
-  const C_CMT_MIN = 10, C_CMT_DAY = 3;            // 코스 댓글 점수: 10자 이상 · 하루 3개까지(12-02, server/app.js와 같게)
   const rankLevel = (pts) => { let i = 0; while (RANKS[i + 1] && pts >= RANKS[i + 1].at) i++; return i; };   // 12-02 진급은 점수만
   const serviceDays = t => Math.max(0, Math.floor((Date.now() - new Date(t).getTime()) / 86400000)) || 0;
   // 계급장 그림: 그런 이모지가 없어 직접 그렸다. 작대기 1~4개(이병~병장) · 얼룩무늬(예비군복) · 노란 바탕 삼각형(민방위)
@@ -145,7 +144,7 @@
   const SIDO_LIST = [['seoul', '서울'], ['busan', '부산'], ['daegu', '대구'], ['incheon', '인천'], ['gwangju', '광주'], ['daejeon', '대전'], ['ulsan', '울산'], ['sejong', '세종'], ['gyeonggi', '경기'], ['gangwon', '강원'],
     ['chungbuk', '충북'], ['chungnam', '충남'], ['jeonbuk', '전북'], ['jeonnam', '전남'], ['gyeongbuk', '경북'], ['gyeongnam', '경남'], ['jeju', '제주']];
   const SIDO = {}; SIDO_LIST.forEach(x => { SIDO[x[0]] = x[1]; });
-  const C_TAGS = [{ key: 'indoor', name: '실내', e: '🏠' }, { key: 'outdoor', name: '야외', e: '🌳' }, { key: 'rain', name: '비 와도 OK', e: '☔' }, { key: 'free', name: '무료', e: '🆓' }, { key: 'stroller', name: '유모차 OK', e: '👶' },
+  const C_TAGS = [{ key: 'indoor', name: '실내', e: '🏠' }, { key: 'outdoor', name: '야외', e: '🌳' }, { key: 'rain', name: '비 와도 OK', e: '☔' }, { key: 'free', name: '무료', e: '🆓' }, { key: 'stroller', name: '유아차 OK', e: '👶' },
     { key: 'food', name: '먹을 곳', e: '🍜' }, { key: 'water', name: '물놀이', e: '💦' }, { key: 'animal', name: '동물', e: '🐰' }, { key: 'learn', name: '배움', e: '🔬' }, { key: 'nature', name: '자연', e: '🍂' }];
   const CTAG = {}; C_TAGS.forEach(t => { CTAG[t.key] = t; });
   const C_STAYS = [30, 60, 90, 120, 180, 240];
@@ -155,7 +154,7 @@
   const stayText = m => (!m ? '' : m < 60 ? m + '분' : Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : ''));
   const courseTotal = c => (c && c.stops || []).reduce((s, x) => s + (+x.stay || 0), 0);
   // 개인정보 거르기와 지도 링크 꺼내기: server/private.js와 같게(화면은 미리 알려 주는 것이고, 막는 것은 서버)
-  const MAP_HOST = /^(map\.kakao\.com|place\.map\.kakao\.com|m\.map\.kakao\.com|kko\.to|kko\.kakao\.com|map\.naver\.com|m\.map\.naver\.com|naver\.me|place\.naver\.com|m\.place\.naver\.com|pcmap\.place\.naver\.com)$/i;
+  const MAP_HOST = /^(map\.naver\.com|m\.map\.naver\.com|naver\.me|place\.naver\.com|m\.place\.naver\.com|pcmap\.place\.naver\.com)$/i;
   const URL_RE = /(?:https?:\/\/|www\.)[^\s<>"']+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|kr|me|to|io|co|org|link|ly)(?:\/[^\s<>"']*)?/gi;
   const PRIVATE_RULES = [
     ['phone', /(?:\+?82[-.\s]?|\b0)1[016789][-.\s)]*\d{3,4}[-.\s]*\d{4}\b/],
@@ -205,7 +204,7 @@
     const ft = document.getElementById('sitefoot'); if (!ft) return;
     // 코스 지도판(12-02 운영자 "하단 푸터 이건 다 삭제해도 되나?"): 파는 것이 없어 운영자 · 메일 · 사업자번호 줄은 빼고, 법으로 늘 보여야 하는 개인정보처리방침과 약관 링크만. 운영자와 연락처는 처리방침 안에 있다
     if (window.YK_CONFIG && window.YK_CONFIG.COURSE_MAP) { ft.innerHTML = '<a href="terms.html">이용약관</a> · <a class="pp" href="privacy.html">개인정보처리방침</a>'; return; }
-    ft.innerHTML = '<span>운영 버추얼스쿨코리아</span> · <a href="mailto:virtualschoolkorea@gmail.com">virtualschoolkorea@gmail.com</a> · <span>사업자등록번호 465-09-03231</span> · <a href="terms.html">이용약관</a> · <a class="pp" href="privacy.html">개인정보처리방침</a>';
+    ft.innerHTML = '<span>운영 김수현</span> · <a href="mailto:virtualschoolkorea@gmail.com">virtualschoolkorea@gmail.com</a> · <span>사업자등록번호 465-09-03231</span> · <a href="terms.html">이용약관</a> · <a class="pp" href="privacy.html">개인정보처리방침</a>';
   })();
   // 다크 모드: 저장값 auto(기기 따름) · light · dark. <html data-theme>로 CSS가 바뀐다(검수 25)
   function applyTheme() {
@@ -257,6 +256,7 @@
     },
     listCourses: p => remote.call('GET', '/courses' + qs(p)),
     courseRegions: () => remote.call('GET', '/courses/regions'),
+    placeSearch: q => remote.call('GET', '/places?q=' + encodeURIComponent(q)),
     createCourse: b => remote.call('POST', '/courses', b),
     updateCourse: (id, b) => remote.call('PUT', '/courses/' + id, b),
     fav: (kind, ref, on) => remote.call('POST', '/favs', { kind, ref: String(ref), on: !!on }),
@@ -323,15 +323,11 @@
     need() { const u = this.user(); if (!u) throw new ApiError('login', 401); return u; },
     needDad() { const u = this.need(); if (!u.verified) throw new ApiError('verify', 403); return u; },
     // 계급 점수: server/app.js POINTS와 같은 셈
-    // 12-02 코스 지도판: 질문은 그대로 세고(cat != course), 코스 3점(하루 1번) · 내 코스에 남이 단 ☆ 2점 · 남의 코스 첫 댓글 1점(10자 이상, 하루 3개)을 더한다
+    // 12-02 밤: 코스 3점(하루 1번) · 내 코스에 남이 단 ☆ 2점(이용이 제한된 계정의 ☆는 빼고)만. 옛 질문 · 댓글 점수는 뺐다
     points(uid) {
       const d = this.db, live = d.posts.filter(p => !p.deleted), byId = {}; live.forEach(p => { byId[p.id] = p; });
-      const isC = p => p.cat === 'course', cs = d.comments.filter(c => !c.deleted && byId[c.post_id]);
+      const isC = p => p.cat === 'course';
       const kst = t => new Date(new Date(t).getTime() + 9 * 3600e3).toISOString().slice(0, 10);
-      const perDay = list => { const o = {}; list.forEach(t => { const k = kst(t); o[k] = (o[k] || 0) + 1; }); return o; };
-      const sumMin = (o, m) => Object.keys(o).reduce((s, k) => s + Math.min(o[k], m), 0);
-      const fq = {}, fc = {};
-      cs.filter(c => c.user_id === uid && byId[c.post_id].user_id !== uid && (!isC(byId[c.post_id]) || len(c.body) >= C_CMT_MIN)).forEach(c => { const f = isC(byId[c.post_id]) ? fc : fq; if (!f[c.post_id] || c.created < f[c.post_id]) f[c.post_id] = c.created; });
       const favGot = (d.favs || []).filter(f => f.kind === 'course' && f.user_id !== uid && !this.u(f.user_id).blocked && byId[+f.ref] && isC(byId[+f.ref]) && byId[+f.ref].user_id === uid).length;
       return 0   // 12-02 옛 질문 점수 뺌
         + 3 * new Set(live.filter(p => p.user_id === uid && isC(p)).map(p => kst(p.created))).size
@@ -375,6 +371,8 @@
       const more = rows.length > limit; rows = rows.slice(0, limit);
       return { ok: true, courses: rows.map(x => this.ccard(x)), next: more && p.sort !== 'fav' ? rows[rows.length - 1].id : null };
     },
+    // 시험 모드 장소 찾기: 지어낸 결과 두 곳(서버 없을 때만)
+    async placeSearch(q) { this.needDad(); const n = String(q).trim().split(/\s+/).pop(); return { ok: true, places: [{ name: n, addr: '(시험) 주소', cat: '시험', link: 'https://map.naver.com/p/search/' + encodeURIComponent(n) }, { name: n + ' 별관', addr: '(시험) 주소 2', cat: '시험', link: 'https://map.naver.com/p/search/' + encodeURIComponent(n + ' 별관') }] }; },
     async courseRegions() {
       this.needDad();
       const regions = {}, bl = this.blocks();
@@ -615,6 +613,17 @@
       + tab('me', '#/me', 'MY', SVG.me, '<i class="dot" id="meDot" aria-label="새 댓글" hidden></i>');
     fab.setAttribute('href', '#/cwrite'); fab.setAttribute('aria-label', '코스 올리기');
     const fs = fab.querySelector('span'); if (fs) fs.textContent = '코스 올리기';
+  } else {
+    // index.html은 코스 지도판 탭을 먼저 그린다(12-02). COURSE_MAP을 끄면 옛 다섯(11-13): 홈 · 가이드 · 육아템 · 아빠단 · 질문(주소 #/community, data-tab=community), MY는 앱 바 동그라미
+    const tb = $('#tabbar'), keep = t => { const a = tb.querySelector('.tab[data-tab="' + t + '"] svg'); return a ? a.outerHTML : ''; };
+    const svg = d => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>';
+    const tab = (t, h, name, s) => '<a href="' + h + '" class="tab" data-tab="' + t + '">' + s + '<span>' + name + '</span></a>';
+    tb.innerHTML = tab('home', '#/', '홈', keep('home')) + tab('guide', '#/guide', '가이드', keep('guide'))
+      + tab('shop', '#/shop', '육아템', svg('M8 7V6a4 4 0 0 1 8 0v1h3a1 1 0 0 1 1 1l-1 12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1L4 8a1 1 0 0 1 1-1zm2 0h4V6a2 2 0 0 0-4 0z'))
+      + tab('dads', '#/dads', '아빠단', svg('M8.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20v-.5C2 16.4 4.9 14 8.5 14s6.5 2.4 6.5 5.5v.5zm14.5-7c3 0 5.5 2.1 5.5 4.9V20h-5.4v-.5c0-2.2-.9-4.2-2.5-5.6.7-.6 1.5-.9 2.4-.9z'))
+      + tab('community', '#/community', '질문', svg('M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z'));
+    fab.setAttribute('href', '#/write'); fab.setAttribute('aria-label', '질문하기');
+    const fs = fab.querySelector('span'); if (fs) fs.textContent = '질문하기';
   }
   // PC 화면(11-06 운영자 "A안으로 제작해줘"): 창 폭 1100px부터 왼쪽 메뉴, 1280px부터 오른쪽 칸. 그보다 좁으면 지금까지의 폰 화면 그대로
   const WIDE = window.matchMedia('(min-width: 1100px)'), RAILED = window.matchMedia('(min-width: 1280px)');
@@ -1720,7 +1729,7 @@
   // 질문게시판에서 육아템으로(11-12): 용품 이야기를 하는 자리에서 고르는 법 글과 육아템으로 간다
   const GEAR_BAR = '<div class="gearbar"><a class="btn line small" href="#/guide/gear">📚 용품 고르는 법 글</a><a class="btn primary small" data-cta="board" href="#/shop">🛍️ 육아템 추천받기</a></div>';
   // 질문의 주제가 용품이거나 제목 · 본문에 품목 낱말이 있으면 그 품목의 글과 육아템 카테고리를 붙인다
-  const GEAR_WORDS = [['out', /아기띠|힙시트|유모차|기저귀\s*가방/], ['car', /카시트|차량용/], ['school', /책가방|입학|헬멧|안전모/], ['trip', /캠핑|텐트|차박/], ['play', /장난감|킥보드|자전거|블록|그림책/], ['home', /안전문|모서리|침대|젖병|소독기/]];
+  const GEAR_WORDS = [['out', /아기띠|힙시트|유아차|유모차|기저귀\s*가방/], ['car', /카시트|차량용/], ['school', /책가방|입학|헬멧|안전모/], ['trip', /캠핑|텐트|차박/], ['play', /장난감|킥보드|자전거|블록|그림책/], ['home', /안전문|모서리|침대|젖병|소독기/]];
   function gearFor(p) {
     const text = (p.title || '') + ' ' + (p.body || ''), hit = GEAR_WORDS.find(w => w[1].test(text));
     if (!hit && p.cat !== 'gear') return '';
@@ -1813,7 +1822,7 @@
   function reportFlow(kind, id) {
     showSheet('<div class="sheet" role="dialog" aria-modal="true" aria-label="신고하기"><div class="grip"></div><h2>' + (kind === 'comment' ? (CM ? '댓글' : '답') : (CM ? '코스' : '질문')) + ' 신고하기</h2><p>운영자가 읽고 판단.</p>'
       + '<div class="catpick" id="repWhy" style="margin-top:14px">' + REPORT_WHY.map(w => '<button type="button" class="chip" data-w="' + w + '">' + w + '</button>').join('') + '</div>'
-      + '<textarea class="inp" id="repMore" rows="2" maxlength="200" style="min-height:64px;margin-top:12px" placeholder="더 적을 말이 있으면 (없어도 됨)" aria-label="더 적을 말"></textarea>'
+      + '<textarea class="inp" id="repMore" rows="2" maxlength="200" style="min-height:64px;margin-top:12px" placeholder="더 적을 말이 있으면 (생략가능)" aria-label="더 적을 말"></textarea>'
       + '<div class="err" id="repErr" hidden></div>'
       + '<button type="button" class="btn primary" id="repGo">신고하기</button><button type="button" class="btn ghost" id="repNo">취소</button></div>');
     let why = '';
@@ -1848,18 +1857,18 @@
     { key: 'trip', e: '🗺️', name: '여행코스 추천', cat: 'play', title: x => x('place') + ' 여행코스 추천', fields: [
       { k: 'place', label: '어디로', ph: '예: 강릉 1박 2일', req: true },
       { k: 'course', label: '코스', ph: '예: 아쿠아리움 → 순두부 → 해변', long: true, req: true },
-      { k: 'kid', label: '아이가 좋아한 곳', ph: '없어도 됨' },
-      { k: 'stroller', label: '유모차', opts: ['편함', '조금 불편', '힘듦'] },
+      { k: 'kid', label: '아이가 좋아한 곳', ph: '생략가능' },
+      { k: 'stroller', label: '유아차', opts: ['편함', '조금 불편', '힘듦'] },
       { k: 'again', label: '다시 갈 곳인지', opts: TPL_AGAIN },
-      { k: 'note', label: '한마디', ph: '없어도 됨', long: true }] },
+      { k: 'note', label: '한마디', ph: '생략가능', long: true }] },
     { key: 'camp', e: '🏕️', name: '캠핑사이트 추천', cat: 'play', title: x => x('place') + ' ' + x('name') + ' 추천', fields: [
       { k: 'name', label: '캠핑장 이름', ph: '예: OO오토캠핑장', req: true },
       { k: 'place', label: '지역', ph: '예: 충북 괴산' },
       { k: 'site', label: '추천 자리', ph: '예: A-12, 화장실 가까운 쪽' },
       { k: 'good', label: '좋았던 점', multi: true, opts: ['화장실·샤워장 깨끗', '아이 놀이터', '물놀이', '그늘 많음', '매점 있음', '조용함', '자리 넓음'] },
-      { k: 'bad', label: '아쉬운 점', ph: '없어도 됨' },
+      { k: 'bad', label: '아쉬운 점', ph: '생략가능' },
       { k: 'again', label: '다시 갈 곳인지', opts: TPL_AGAIN },
-      { k: 'note', label: '한마디', ph: '없어도 됨', long: true }] },
+      { k: 'note', label: '한마디', ph: '생략가능', long: true }] },
     { key: 'leave', e: '📝', name: '육아휴직 질문', cat: 'leave', title: x => '육아휴직 질문: ' + x('q'), fields: [
       { k: 'job', label: '직종', opts: ['회사원', '계약직', '공무원', '교사', '군인', '자영업·프리랜서'] },
       { k: 'when', label: '시기', opts: ['쓰는 중', '6개월 안', '1년 안', '아직 모름'] },
@@ -1868,18 +1877,18 @@
     { key: 'food', e: '🍽️', name: '아이랑 맛집', cat: 'play', title: x => x('place') + ' ' + x('name') + ' 아이랑 추천', fields: [
       { k: 'name', label: '식당 이름', ph: '예: OO식당', req: true },
       { k: 'place', label: '지역', ph: '예: 청주 오창' },
-      { k: 'good', label: '아이랑 좋은 점', multi: true, opts: ['아기의자', '유모차 OK', '주차 편함', '놀이방', '아이 메뉴', '룸 있음'] },
-      { k: 'menu', label: '추천 메뉴', ph: '없어도 됨' },
+      { k: 'good', label: '아이랑 좋은 점', multi: true, opts: ['아기의자', '유아차 OK', '주차 편함', '놀이방', '아이 메뉴', '룸 있음'] },
+      { k: 'menu', label: '추천 메뉴', ph: '생략가능' },
       { k: 'again', label: '다시 갈 곳인지', opts: TPL_AGAIN }] },
     { key: 'gear', e: '🛒', name: '용품 후기', cat: 'gear', title: x => x('name') + ' 써 본 후기', fields: [
-      { k: 'name', label: '제품', ph: '예: 휴대용 유모차', req: true },
+      { k: 'name', label: '제품', ph: '예: 휴대용 유아차', req: true },
       { k: 'price', label: '가격', ph: '예: 20만 원대' },
-      { k: 'good', label: '좋은 점', ph: '없어도 됨' },
-      { k: 'bad', label: '아쉬운 점', ph: '없어도 됨' },
+      { k: 'good', label: '좋은 점', ph: '생략가능' },
+      { k: 'bad', label: '아쉬운 점', ph: '생략가능' },
       { k: 'again', label: '또 살지', opts: ['또 산다', '이 값이면 괜찮음', '비추'] }] },
     { key: 'ask', e: '🙋', name: '아빠들 질문', cat: 'question', title: x => x('q'), fields: [
       { k: 'q', label: '질문 한 줄', ph: '예: 돌 아기 밤중 수유 끊은 때', req: true, bare: true },
-      { k: 'ctx', label: '상황', ph: '없어도 됨', long: true }] },
+      { k: 'ctx', label: '상황', ph: '생략가능', long: true }] },
     { key: 'vent', e: '😮‍💨', name: '한 줄 하소연', cat: 'vent', title: x => x('what'), fields: [
       { k: 'what', label: '오늘 무슨 일', ph: '예: 이유식 세 번 다 뱉음', req: true, bare: true },
       { k: 'mood', label: '지금 상태', opts: ['버틸 만함', '한계', '웃프다', '전역하고 싶다'] }] }
@@ -2148,6 +2157,11 @@
       } else { save(); toast('그림 저장 완료. 카톡으로 아내에게 보내기'); }
     });
   }
+  // 다른 기기에서 로그인해 이 기기가 끊겼을 때(서버 unknown_user · 시험 모드 login): '불러오기 실패' 대신 로그아웃된 MY를 다시 그린다(12-02 최종 점검)
+  function meGone(e) {
+    if (!(e && (e.code === 'unknown_user' || e.code === 'login'))) return false;
+    setMe(null); toast(socialOn() ? MSG.logged_out : MSG.unknown_user, 'err'); render(); return true;
+  }
   async function renderMe() {
     setTab('me');
     bar(brandBar());
@@ -2173,7 +2187,7 @@
     view.innerHTML = '<section class="pad"><div class="loading">불러오는 중…</div></section>';
     let r;
     const seq = renderSeq;
-    try { r = await api('me'); } catch (e) { if (seq !== renderSeq) return; view.innerHTML = '<section class="pad">' + empty('내 정보 불러오기 실패', '잠시 뒤 다시 열기') + '</section>'; fail(e, () => render()); return; }
+    try { r = await api('me'); } catch (e) { if (seq !== renderSeq) return; if (meGone(e)) return; view.innerHTML = '<section class="pad">' + empty('내 정보 불러오기 실패', '잠시 뒤 다시 열기') + '</section>'; fail(e, () => render()); return; }
     if (seq !== renderSeq) return;
     setMe(r.user);
     setDot(0);
@@ -2849,7 +2863,7 @@
     view.innerHTML = '<section class="pad">' + pageHead('👋', '아빠 코스 지도', '아이랑 다녀온 곳, 코스로 나눠요')
       + (mode === 'local' ? mockBadge() : '')
       + '<div class="lockbox cjoin" id="lockBox"><div class="lk">🗺️</div><h2>' + (blocked ? '이용이 제한된 계정' : '가입한 아빠만 보고 올리기 가능') + '</h2>'
-      + '<p>아빠들이 아이랑 다녀온 곳을 순서대로 이은 코스. 장소마다 카카오맵 · 네이버지도로 바로 가기.</p>'
+      + '<p>아빠들이 아이랑 다녀온 곳을 순서대로 이은 코스. 장소마다 네이버지도로 바로 가기.</p>'
       + (blocked ? '' : PROMISE + (socialOn() ? '<div id="lockCta">' + loginBtn('lockKakao', me ? LN() + ' 연결하기' : startWord()) + (CFG.NAVER_LOGIN ? GENDER_HINT : '') + '</div>'
         : '<div id="lockCta"><button type="button" class="btn primary" id="lockGo">' + (me ? '아빠 인증하기' : '시작하기') + '</button></div>'))
       + '</div>'
@@ -2868,17 +2882,28 @@
     setTab('home'); bar(brandBar());
     if (!canRead()) { renderCMJoin(); return; }
     fab.hidden = false;
-    const seq = renderSeq, sido = cState.sido, age = currentAge();
+    // 12-02 운영자 "'지역 바꾸기' 버튼 삭제하고 여기서 지역을 고정시킨다는 개념을 그냥 빼줘" → 홈은 늘 전국
+    const seq = renderSeq, sido = '', age = currentAge();
     view.innerHTML = '<section class="pad">' + (mode === 'local' ? mockBadge() : '')
-      + pageHead('🧭', '주말N아빠랑', (sido ? SIDO[sido] + ' · ' : '') + '아빠들이 다녀온 코스', '<a class="edit" href="#/map">' + (sido ? '지역 바꾸기' : '지역 고르기') + '</a>')
+      + pageHead('🧭', '주말N아빠랑', '아빠들이 다녀온 코스', '<button type="button" class="edit" id="pickBtn">🎲 코스 뽑기</button>')
       + '<div class="chips" data-keep="chome">'
-      + (sido ? '<a class="chip" href="#/courses" data-cf="sido:' + sido + '"><span class="e">📍</span>' + SIDO[sido] + ' 전체</a>' : '<a class="chip" href="#/map"><span class="e">📍</span>지역 고르기</a>')
       + (AGE[age] ? '<a class="chip" href="#/courses" data-cf="age:' + age + '"><span class="e">👶</span>' + esc(AGE[age].name) + '</a>' : '')
       + ['rain', 'indoor', 'free', 'stroller', 'nature'].map(k => '<a class="chip" href="#/courses" data-cf="tag:' + k + '"><span class="e">' + CTAG[k].e + '</span>' + esc(CTAG[k].name) + '</a>').join('')
       + '</div>'
       + '<div class="sec"><h2>새로 올라온 코스</h2><a class="all" href="#/courses" data-cf="all">전체 보기 →</a></div><div class="list" id="hNew"><div class="loading">불러오는 중…</div></div>'
       + '<div id="hMore"></div></section>';
     window.scrollTo(0, 0);
+    // 코스 뽑기(12-02 운영자 "A안으로 해줘"): 최근 코스 50개 중 하나를 아무거나 열기. 방금 뽑은 것은 다음에 피한다
+    $('#pickBtn').addEventListener('click', async ev => {
+      const b = ev.currentTarget; b.disabled = true;
+      try {
+        const r = await api('listCourses', { limit: 50 }), last = store.get('lastPick', 0);
+        const list = r.courses.length > 1 ? r.courses.filter(x => x.id !== last) : r.courses;
+        if (!list.length) { toast('아직 코스 없음'); return; }
+        const c = list[Math.floor(Math.random() * list.length)];
+        store.set('lastPick', c.id); location.hash = '#/c/' + c.id;
+      } catch (e) { fail(e); } finally { b.disabled = false; }
+    });
     let rN, rF, rR;
     try {
       const all = await Promise.all([api('listCourses', { sido, limit: 4 }), api('listCourses', { sort: 'fav', limit: 6 }), api('courseRegions')]);
@@ -2953,7 +2978,7 @@
     if (btn) btn.hidden = !cState.next;
   }
 
-  // 지도(12-02 시안 화면 3): 카카오 지도 열쇠가 아직 없어 시도 고르기로 둔다. 누르면 그 지역 코스. 장소마다 지도 앱으로 가는 단추는 코스 안에
+  // 지도(12-02 시안 화면 3): 진짜 지도 대신 시도 고르기(12-02 지도는 네이버로 통일). 누르면 그 지역 코스. 장소마다 지도 앱으로 가는 단추는 코스 안에
   // 같은 날 운영자 "이건 왜이렇게 난해하지?" → 나라 모양을 흉내 낸 크기 다른 칸(경기 · 강원 두 칸, 경남 두 줄)을 버리고, 권역마다 한 줄씩 같은 크기 단추로
   const MAP_GROUPS = [['수도권', ['seoul', 'incheon', 'gyeonggi']], ['강원', ['gangwon']], ['충청', ['daejeon', 'sejong', 'chungbuk', 'chungnam']],
     ['전라', ['gwangju', 'jeonbuk', 'jeonnam']], ['경상', ['busan', 'daegu', 'ulsan', 'gyeongbuk', 'gyeongnam']], ['제주', ['jeju']]];
@@ -2967,7 +2992,6 @@
     view.innerHTML = '<section class="pad">' + pageHead('📍', '코스 지도', '지역을 고르면 그 지역 코스')
       + '<label class="ksel"><span>지역</span><select id="kmap" aria-label="지역 고르기">' + opt('', '전국')
       + MAP_GROUPS.map(g => '<optgroup label="' + g[0] + '">' + g[1].map(s => opt(s, SIDO[s])).join('') + '</optgroup>').join('') + '</select></label>'
-      + '<p class="cnote">괄호 숫자는 올라온 코스 수. 장소마다 카카오맵 · 네이버지도로 가는 단추는 코스 안에.</p>'
       + '<div id="mapList"></div></section>';
     window.scrollTo(0, 0);
     $('#kmap').addEventListener('change', ev => {
@@ -2989,7 +3013,7 @@
     try {
       const r = await api('listCourses', { sido: s, limit: 10 });
       if (seq !== renderSeq || !$('#mapList')) return;
-      box.innerHTML = '<div class="sec"><h2>' + (s ? SIDO[s] + ' 코스' : '전국 새 코스') + '</h2><a class="all" href="#/courses" data-cf="' + (s ? 'sido:' + s : 'all') + '">목록에서 거르기 →</a></div>'
+      box.innerHTML = '<div class="sec"><h2>' + (s ? SIDO[s] + ' 코스' : '전국 새 코스') + '</h2></div>'
         + (r.courses.length ? '<div class="list">' + r.courses.map(ccard).join('') + '</div>' : empty((s ? SIDO[s] + ' ' : '') + '코스 아직 없음', '다녀온 곳을 첫 코스로 올리기'));
     } catch (e) { if (seq === renderSeq && $('#mapList')) box.innerHTML = empty('코스 불러오기 실패', '잠시 뒤 다시 열기'); }
   }
@@ -2997,8 +3021,9 @@
   // 코스 자세히(12-02 시안 화면 4). '다녀왔어요'는 넣지 않는다(12-02 운영자 "다녀왔어요 기능은 반영하지 말고")
   function stopLinks(s, c) {
     const q = encodeURIComponent([SIDO[c.sido] || '', c.area || '', s.name].join(' ').trim()), k = s.link ? mapKind(s.link) : '';
-    const kakao = k === 'kakao' ? s.link : 'https://map.kakao.com/link/search/' + q, naver = k === 'naver' ? s.link : 'https://map.naver.com/p/search/' + q;
-    return '<div class="mapbtns"><a class="mk kakao" href="' + esc(kakao) + '" target="_blank" rel="noopener">카카오맵' + (k === 'kakao' ? '' : ' 검색') + '</a><a class="mk naver" href="' + esc(naver) + '" target="_blank" rel="noopener">네이버지도' + (k === 'naver' ? '' : ' 검색') + '</a></div>';
+    // 12-02 운영자 "네이버 하나만으로 통일하자 전체를 다" → 네이버지도 단추 하나(예전 카카오 링크는 이름으로 네이버에서 찾기)
+    const naver = k === 'naver' ? s.link : 'https://map.naver.com/p/search/' + q;
+    return '<div class="mapbtns"><a class="mk naver" href="' + esc(naver) + '" target="_blank" rel="noopener">네이버지도에서 보기</a></div>';
   }
   // 이 코스 갈 때 볼 질문: 자주 찾는 질문의 안전 · 용품에서 아이 나이로(초등부터는 없음)
   function courseGuides(p) {
@@ -3045,7 +3070,7 @@
       + (total ? '<p class="cnote">머문 시간 합계 ' + stayText(total) + ' · 이동 시간은 빠짐</p>' : '')
       + '</article>'
       + (courseGuides(p).length ? '<div class="sec"><h2>이 코스 갈 때 볼 질문</h2></div><div class="glist" style="margin-top:0">' + courseGuides(p).map(qaRow).join('') + '</div>' : '')
-      + '<div class="sec"><h2>댓글 <span id="cmtN">' + r.comments.length + '</span></h2><small class="note">다녀온 아빠들의 한마디</small></div>'
+      + '<div class="sec"><h2>댓글 <span id="cmtN">' + r.comments.length + '</span></h2><small class="note">아빠들의 한마디</small></div>'
       + '<div class="cmts" id="cmts">' + (r.comments.length ? r.comments.map(cmtItem).join('') : empty('아직 댓글 없음', '다녀왔거나 궁금한 점 남기기')) + '</div>'
       + '<div class="about qnote">문 여는 시간 · 요금 · 쉬는 날은 가기 전에 지도 앱에서 확인.<br><b>전화번호 · 집 주소 · 날짜 · 아이 이름은 적지 않기.</b> 욕설 · 광고는 올리기 불가.</div>'
       + '</section>'
@@ -3110,10 +3135,10 @@
     } else d = cDraft();
     const save = () => { if (!edit) store.set('cdraft', d); };
     const pick = (id, items, on) => '<div class="catpick cpick" id="' + id + '">' + items.map(x => '<button type="button" class="chip' + (on(x[0]) ? ' on' : '') + '" data-v="' + x[0] + '" aria-pressed="' + !!on(x[0]) + '">' + x[1] + '</button>').join('') + '</div>';
-    const linkHint = v => { const m = mapLink(v); return m === null ? '<span class="bad">카카오맵 · 네이버지도 공유 링크만 받음</span>' : m ? '<span class="ok">✓ 지도 링크 확인</span>' : '카카오맵 · 네이버지도에서 장소 → 공유 → 링크 복사'; };
-    const stopBox = (s, i) => '<div class="stopbox" data-i="' + i + '"><div class="sh"><span class="dot">' + (i + 1) + '</span><input class="inp sname" maxlength="30" placeholder="장소 이름 (예: 어린이박물관)" aria-label="' + (i + 1) + '번째 장소 이름" autocomplete="off" value="' + esc(s.name) + '">'
+    const linkHint = v => { const m = mapLink(v); return m === null ? '<span class="bad">네이버지도 링크만 받음</span>' : m ? '<span class="ok">✓ 네이버지도 연결됨</span>' : '🔍 찾기 → 네이버지도에서 공유 → 링크 복사 → 여기 붙이기'; };
+    const stopBox = (s, i) => '<div class="stopbox" data-i="' + i + '"><div class="sh"><span class="dot">' + (i + 1) + '</span><input class="inp sname" maxlength="30" placeholder="장소 이름 (예: 어린이박물관)" aria-label="' + (i + 1) + '번째 장소 이름" autocomplete="off" value="' + esc(s.name) + '"><button type="button" class="sfind" aria-label="' + (i + 1) + '번째 장소 네이버지도에서 찾기">🔍 찾기</button>'
       + (d.stops.length > C_LIM.stops[0] ? '<button type="button" class="sdel" aria-label="' + (i + 1) + '번째 장소 빼기">✕</button>' : '') + '</div>'
-      + '<input class="inp slink" inputmode="url" placeholder="지도 링크 붙이기 (없어도 됨)" aria-label="' + (i + 1) + '번째 장소 지도 링크" autocomplete="off" value="' + esc(s.link) + '">'
+      + '<input class="inp slink" inputmode="url" placeholder="네이버지도 링크 붙이기 (생략가능)" aria-label="' + (i + 1) + '번째 장소 지도 링크" autocomplete="off" value="' + esc(s.link) + '">'
       + '<small class="shint">' + linkHint(s.link) + '</small>'
       + '<div class="catpick sstay" role="group" aria-label="' + (i + 1) + '번째 장소 머문 시간">' + C_STAYS.map(m => '<button type="button" class="chip' + (s.stay === m ? ' on' : '') + '" data-m="' + m + '">' + stayText(m) + '</button>').join('') + '</div>'
       + '<input class="inp stip" maxlength="80" placeholder="한 줄 팁 (예: 10시 문 열 때 가면 한산)" aria-label="' + (i + 1) + '번째 장소 한 줄 팁" autocomplete="off" value="' + esc(s.tip) + '">'
@@ -3128,8 +3153,8 @@
       + '<span class="lbl">어떤 코스 <small class="opt">4개까지</small></span>' + pick('cTagW', C_TAGS.map(t => [t.key, t.e + ' ' + esc(t.name)]), v => d.tags.indexOf(v) >= 0)
       + '<span class="lbl">장소 <small class="opt">가는 순서대로 2~5곳</small></span><div id="cStops"></div>'
       + '<button type="button" class="btn line addstop" id="addStop">+ 장소 더하기 (최대 5곳)</button>'
-      + '<label class="lbl" for="cNote">한마디 <small class="opt">없어도 됨</small></label><textarea class="inp" id="cNote" rows="3" maxlength="300" placeholder="주차 · 화장실 · 아이 반응 같은 것">' + esc(d.body) + '</textarea>'
-      + '<div class="draft"><span>🗓️</span><span>날짜는 적지 않고 순서와 머문 시간만. 사진은 올릴 수 없음.</span></div>'
+      + '<label class="lbl" for="cNote">한마디 <small class="opt">생략가능</small></label><textarea class="inp" id="cNote" rows="3" maxlength="300" placeholder="주차 · 화장실 · 아이 반응 같은 것">' + esc(d.body) + '</textarea>'
+      + '<div class="draft"><span>🗓️</span><span>날짜는 적지 않고 순서와 머문 시간만.</span></div>'
       + PROMISE
       + (edit ? '<p class="cnote">고쳐도 올린 날 · 받은 점수 · ☆ · 댓글은 그대로.</p>' : '')
       + '<div class="warn" id="cWarn" hidden></div><div class="err" id="cErr" hidden></div>'
@@ -3153,11 +3178,21 @@
       save(); warnNow();
     });
     form.addEventListener('change', ev => { if (ev.target.id === 'cSidoW') { d.sido = ev.target.value; save(); } });
-    // 카카오맵 · 네이버지도의 공유 글을 통째로 붙여도 링크만 남긴다
+    // 네이버지도의 공유 글을 통째로 붙여도 링크만 남긴다
     form.addEventListener('focusout', ev => { const t = ev.target; if (!t.classList || !t.classList.contains('slink')) return; const m = mapLink(t.value); if (m && m !== t.value) { t.value = m; d.stops[+t.closest('.stopbox').dataset.i].link = m; save(); } });
     form.addEventListener('click', ev => {
       const b = ev.target.closest('button'); if (!b || b.type === 'submit') return;
       const grp = b.parentNode, box = b.closest('.stopbox');
+      // 장소 찾기(12-02): 네이버 검색 API는 새로 신청받지 않아(개발자센터 '신규로 등록할 수 없는 API') 네이버지도 검색을 새 창으로 연다.
+      // 거기서 장소 → 공유 → 링크 복사 → 이 칸에 붙이기. 서버 /api/places는 남겨 두고 쓰지 않는다
+      if (b.classList.contains('sfind') && box) {
+        const s = d.stops[+box.dataset.i], q = [d.area || SIDO[d.sido] || '', s.name].join(' ').trim();
+        if (s.name.trim().length < 2) { toast(MSG.place_short); return; }
+        window.open('https://map.naver.com/p/search/' + encodeURIComponent(q), '_blank', 'noopener');
+        box.querySelector('.shint').innerHTML = '네이버지도에서 장소 → <b>공유</b> → <b>링크 복사</b> → 아래 칸에 붙이기';
+        const l = box.querySelector('.slink'); if (l) l.focus();
+        return;
+      }
       if (b.classList.contains('sdel') && box) { d.stops.splice(+box.dataset.i, 1); save(); paintStops(); warnNow(); return; }
       if (b.id === 'addStop') { if (d.stops.length < C_LIM.stops[1]) { d.stops.push(blankStop()); save(); paintStops(); const n = $$('#cStops .sname'); if (n.length) n[n.length - 1].focus(); } return; }
       if (box && grp.classList.contains('sstay')) { const s = d.stops[+box.dataset.i], m = +b.dataset.m; s.stay = s.stay === m ? 0 : m; $$('[data-m]', grp).forEach(x => x.classList.toggle('on', +x.dataset.m === s.stay)); save(); return; }
@@ -3306,7 +3341,7 @@
     view.innerHTML = '<section class="pad"><div class="loading">불러오는 중…</div></section>';
     let r;
     const seq = renderSeq;
-    try { r = await api('me'); } catch (e) { if (seq !== renderSeq) return; view.innerHTML = '<section class="pad">' + empty('내 정보 불러오기 실패', '잠시 뒤 다시 열기') + '</section>'; fail(e, () => render()); return; }
+    try { r = await api('me'); } catch (e) { if (seq !== renderSeq) return; if (meGone(e)) return; view.innerHTML = '<section class="pad">' + empty('내 정보 불러오기 실패', '잠시 뒤 다시 열기') + '</section>'; fail(e, () => render()); return; }
     if (seq !== renderSeq) return;
     setMe(r.user); setDot(0); shellNoteMe(r);
     if (r.new_comments) api('seen').catch(() => {});

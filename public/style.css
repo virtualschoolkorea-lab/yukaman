@@ -1168,3 +1168,11 @@ a.btn { text-align: center; }
 [data-theme=dark] .mk.naver { background: #02773A; color: #fff; }
 [data-theme=dark] .chip.on .cn { color: #3A4458; }
 [data-theme=dark] .phead p { color: #F6E6B4; }
+
+/* 장소 찾기(12-02 네이버 지역 검색): 이름 옆 찾기 단추와 결과 목록 */
+.stopbox .sfind { flex: none; min-height: 44px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); color: var(--pri); font: inherit; font-size: 14px; font-weight: 800; white-space: nowrap; }
+.stopbox .sfind:disabled { opacity: .6; }
+.stopbox .sfound { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.stopbox .spick { display: block; width: 100%; text-align: left; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; }
+.stopbox .spick b { display: block; font-size: 15px; font-weight: 800; }
+.stopbox .spick small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--sub); }

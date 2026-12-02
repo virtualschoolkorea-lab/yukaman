@@ -45,6 +45,12 @@ export async function startMock(port, identity = {}) {
       });
       return;
     }
+    if (u.pathname === '/v1/search/local.json') {      // 네이버 지역 검색 흉내(장소 찾기 시험)
+      if (req.headers['x-naver-client-id'] !== 'test-naver') { send(401, { errorMessage: 'bad id' }); return; }
+      const q = u.searchParams.get('query') || '';
+      send(200, { items: [{ title: '<b>' + q + '</b> 본관', category: '박물관', address: '서울 종로구 세종로 1', roadAddress: '서울 종로구 세종대로 1' }, { title: q + ' &amp; 카페', category: '카페', address: '', roadAddress: '서울 종로구 2' }] });
+      return;
+    }
     if (u.pathname === '/v1/nid/me') {
       const who = naverOf(String(req.headers.authorization || '').replace(/^Bearer nat-/, ''));
       if (!who) { send(401, { resultcode: '024', message: 'Authentication failed' }); return; }

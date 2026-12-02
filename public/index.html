@@ -44,31 +44,31 @@
   <!-- 사이트 아래 운영자 표시(2026-11-13 운영자 "육아맨 사이트 하단에도 이런 푸터 넣어줘"). 글자는 app.js가 채운다 -->
   <footer class="sitefoot" id="sitefoot"></footer>
   <aside class="rail" id="rail" aria-label="함께 보기" hidden></aside>
-  <a href="#/write" class="fab" id="fab" hidden aria-label="질문하기">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="m13 7 4 4"/></svg><span>질문하기</span>
+  <a href="#/cwrite" class="fab" id="fab" hidden aria-label="코스 올리기">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="m13 7 4 4"/></svg><span>코스 올리기</span>
   </a>
-  <!-- 아래 탭 다섯(2026-11-13): 홈 · 가이드 · 육아템 · 아빠단 · 질문. 질문 탭의 주소와 칸 이름은 옛 커뮤니티 그대로(#/community, data-tab=community) -->
+  <!-- 아래 탭: 코스 지도판(12-02) 다섯 홈 · 코스 · 지도 · 가이드 · MY. 스크립트를 받기 전에도 맞는 탭이 보이게 여기 둔다(12-02 최종 점검 — 느린 폰에서 옛 탭이 몇 초 보였음).
+       config.js COURSE_MAP을 끄면 app.js가 옛 다섯(홈 · 가이드 · 육아템 · 아빠단 · 질문)으로 바꾼다 -->
   <nav class="tabbar" id="tabbar" aria-label="아래 탭">
     <a href="#/" class="tab" data-tab="home">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
       <span>홈</span>
     </a>
+    <a href="#/courses" class="tab" data-tab="courses">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3a3 3 0 0 1 3 3c0 2.200-3 5.500-3 5.500S3 8.200 3 6a3 3 0 0 1 3-3zm0 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm12 7a3 3 0 0 1 3 3c0 2.200-3 5.500-3 5.500S15 17.200 15 15a3 3 0 0 1 3-3zm0 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM9.500 9.500h4a3 3 0 0 1 0 6h-3a1.500 1.500 0 0 0 0 3H14v2h-3.500a3.500 3.500 0 0 1 0-7h3a1 1 0 0 0 0-2h-3z"/></svg>
+      <span>코스</span>
+    </a>
+    <a href="#/map" class="tab" data-tab="map">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3 3 5.500V21l6-2.500 6 2.500 6-2.500V3l-6 2.500zm1 2.300 4 1.700v11.700l-4-1.700z"/></svg>
+      <span>지도</span>
+    </a>
     <a href="#/guide" class="tab" data-tab="guide">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7a2 2 0 0 1 2 2v14a1 1 0 0 1-1-1H4zM13 6a2 2 0 0 1 2-2h5v15h-6a1 1 0 0 0-1 1z"/></svg>
       <span>가이드</span>
     </a>
-    <a href="#/shop" class="tab" data-tab="shop">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7V6a4 4 0 0 1 8 0v1h3a1 1 0 0 1 1 1l-1 12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1L4 8a1 1 0 0 1 1-1zm2 0h4V6a2 2 0 0 0-4 0z"/></svg>
-      <span>육아템</span>
-    </a>
-    <!-- 아빠단(2026-11-13 운영자 "아빠단 정보 라는 탭을 … 네 번째 순서로" · "탭 순서는 지금처럼"). MY는 아래 탭에서 빼고 앱 바 오른쪽 위 동그라미로(app.js myBtn) -->
-    <a href="#/dads" class="tab" data-tab="dads">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20v-.5C2 16.4 4.9 14 8.5 14s6.5 2.4 6.5 5.5v.5zm14.5-7c3 0 5.5 2.1 5.5 4.9V20h-5.4v-.5c0-2.2-.9-4.2-2.5-5.6.7-.6 1.5-.9 2.4-.9z"/></svg>
-      <span>아빠단</span>
-    </a>
-    <a href="#/community" class="tab" data-tab="community">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/></svg>
-      <span>질문</span>
+    <a href="#/me" class="tab" data-tab="me">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zm-8 8.500c0-4 3.600-7 8-7s8 3 8 7V21H4z"/></svg>
+      <span>MY</span>
     </a>
   </nav>
   <div class="sheet-wrap" id="sheet" hidden></div>

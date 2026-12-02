@@ -73,7 +73,7 @@ const FAV_KINDS = ['course', 'guide', 'dad'];
 const LIM = { title: [2, 60], body: [1, 3000], comment: [1, 1000], answer: [20, 500], ask: [5, 300], qa: [2, 1000], list: 20, listMax: 50 };
 const RATE = {                                        // [횟수, 기간 ms]
   join: [20, 600000], post: [10, 3600000], comment: [60, 3600000], nick: [1, 7 * 86400000],   // 닉네임은 7일에 1번(사칭 방어, 검수 16)
-  code: [10, 600000], apply: [3, 86400000], invite: [10, 86400000], recover: [10, 600000], report: [10, 86400000], ask: [5, 86400000], identity: [10, 600000], kakao: [30, 600000], naver: [30, 600000], block: [60, 86400000], review: [10, 600000],
+  code: [10, 600000], apply: [3, 86400000], invite: [10, 86400000], recover: [10, 600000], report: [10, 86400000], ask: [5, 86400000], identity: [10, 600000], kakao: [30, 600000], naver: [30, 600000], place: [60, 3600000], block: [60, 86400000], review: [10, 600000],
   count: [300, 3600000],                              // 누른 수 세기: 한 기기 주소에서 한 시간에 300번까지만 센다
   count1: [1, 86400000],                              // 같은 기기 주소 · 같은 단추는 하루 한 번(11-13)
   course: [5, 86400000], fav: [200, 86400000],        // 코스는 하루 5개, 즐겨찾기 켜고 끄기는 하루 200번(12-02)
@@ -164,6 +164,7 @@ export async function handleApi(request, env) {
       if (m === 'POST') return createCourse(request, env);
     }
     if (seg[0] === 'courses' && seg[1] === 'regions' && !seg[2] && m === 'GET') return courseRegions(request, env);
+    if (seg[0] === 'places' && !seg[1] && m === 'GET') return placeSearch(request, env, u.searchParams);
     if (seg[0] === 'courses' && isId(seg[1]) && !seg[2] && m === 'PUT') return updateCourse(request, env, +seg[1]);
     if (seg[0] === 'favs' && !seg[1] && m === 'POST') return toggleFav(request, env);
     if (seg[0] === 'count' && !seg[1] && m === 'POST') return countHit(request, env);
@@ -275,13 +276,9 @@ const rankOf = (pts) => { let i = 0; while (i + 1 < RANK_AT.length && pts >= RAN
 const serviceDays = created => Math.max(0, Math.floor((Date.now() - Date.parse(created)) / 86400000)) || 0;
 // 초대 점수를 주는 후임: 인증됐고, 막히지 않았고, 글이나 댓글이 하나라도 남아 있는 사람. 가입만 하고 아무것도 안 쓴 계정으로 점수를 벌지 못하게 한다
 const INVITE_ACTIVE = "f.verified = 1 AND f.blocked = 0 AND f.role = 'user' AND (EXISTS (SELECT 1 FROM posts p WHERE p.user_id = f.id AND p.deleted IS NULL) OR EXISTS (SELECT 1 FROM comments c WHERE c.user_id = f.id AND c.deleted IS NULL))";
-// 점수는 글·댓글·즐겨찾기·후임에서 그때그때 센다(칸이 어긋날 일이 없고 지운 것은 저절로 빠진다). public/app.js local.points와 같은 셈
-//  옛 질문게시판(질문 글, cat != 'course'): 질문 3점(하루 2개까지) · 남의 질문에 답 2점(질문마다 1번, 하루 5개 질문까지) · 내 질문에 남이 단 답 1점(질문마다 사람당 1번). 이미 모은 점수는 그대로 둔다
-//  코스(12-02 운영자 "계급도 … 고민해줘" → 창의 안에서 '다녀왔어요'만 뺌): 코스 3점(하루 1개까지) · 내 코스를 남이 즐겨찾기 2점(사람마다 코스마다 1번) · 남의 코스에 댓글 1점(코스마다 1번)
-//   같은 날 운영자 "특히 계급제도 관련해서는 더 꼼꼼히" 점검으로 고침: 댓글 점수는 10자 이상 댓글만 · 하루 3개까지(5 → 3, 댓글만으로 코스 올리기보다 빨리 오르지 않게) · 이용이 제한된 계정이 단 ☆는 세지 않음
-//  후임 10점(10명까지)
-const C_CMT_MIN = 10, C_CMT_DAY = 3;                  // public/app.js C_CMT_MIN · C_CMT_DAY와 같게
-// 12-02 운영자 "빼주고" → 옛 질문게시판 점수(질문 3 · 답 2 · 받은 답 1)도 뺌. 코스와 ☆와 후임만
+// 점수는 코스 · 즐겨찾기 · 후임에서 그때그때 센다(칸이 어긋날 일이 없고 지운 것은 저절로 빠진다). public/app.js local.points와 같은 셈
+//  12-02 밤: 코스 3점(하루 1개까지) · 내 코스를 남이 즐겨찾기 2점(사람마다 코스마다 1번, 이용이 제한된 계정의 ☆는 빼고) · 후임 10점(10명까지, 화면에는 숨김)
+//  옛 질문게시판 점수(운영자 "빼주고")와 코스 댓글 점수(운영자 "댓글은 점수 빼줘")는 뺐다
 const POINTS = "0"
   + " + 3 * (SELECT COUNT(DISTINCT date(created, '+9 hours')) FROM posts WHERE user_id = u.id AND deleted IS NULL AND cat = 'course')"
   + " + 2 * (SELECT COUNT(*) FROM favs f JOIN posts p ON f.kind = 'course' AND f.ref = CAST(p.id AS TEXT) JOIN users fu ON fu.id = f.user_id AND fu.blocked = 0 WHERE p.user_id = u.id AND p.cat = 'course' AND p.deleted IS NULL AND f.user_id != u.id)"  // 12-02 운영자 "댓글은 점수 빼줘" → 코스 댓글 점수 없음
@@ -365,6 +362,27 @@ const rowCourse = r => ({ ...rowPost(r), favs: r.favs || 0, course: courseBrief(
 const FAVN = "(SELECT COUNT(*) FROM favs f WHERE f.kind = 'course' AND f.ref = CAST(p.id AS TEXT)) AS favs";
 const COURSE_COLS = 'p.id, p.cat, p.age, p.title, substr(p.body, 1, 140) AS preview, p.created, p.comment_count, p.views, p.course, u.nick, u.id AS uid, ' + BADGE + ', ' + FAVN;
 const stopNo = (error, at) => json({ ok: false, error, at }, 400);     // 몇 번째 장소에서 걸렸는지(at, 0부터)
+
+// 장소 찾기(12-02 운영자 "네이버 하나만으로 통일하자"): 네이버 검색 API(지역)로 장소 5곳까지. 가입한 아빠만, 한 시간 60번.
+// 네이버 개발자센터의 같은 앱(NAVER_CLIENT_ID · NAVER_CLIENT_SECRET)에 '검색' API를 더해야 돈다. 찾은 말과 결과는 저장하지 않는다
+const untag = t => String(t || '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
+async function placeSearch(request, env, sp) {
+  const a = await reader(request, env.DB);
+  if (a.err) return a.err;
+  const q = str(sp.get('q'), 60);
+  if (q.length < 2) return no('place_short');
+  if (!env.NAVER_CLIENT_ID || !env.NAVER_CLIENT_SECRET) return no('place_off', 503);
+  if (!(await allow(env.DB, 'u' + a.user.id, 'place'))) return no('limit', 429);
+  try {
+    const r = await fetch(naverApiBase(env) + '/v1/search/local.json?display=5&query=' + encodeURIComponent(q), { headers: { 'X-Naver-Client-Id': env.NAVER_CLIENT_ID, 'X-Naver-Client-Secret': env.NAVER_CLIENT_SECRET } });
+    if (!r.ok) { console.error('place', r.status); return no('place_bad', 502); }
+    const items = ((await r.json()).items || []).slice(0, 5).map(x => {
+      const name = untag(x.title).slice(0, 30), addr = untag(x.roadAddress || x.address).slice(0, 80);
+      return { name, addr, cat: untag(x.category).slice(0, 30), link: 'https://map.naver.com/p/search/' + encodeURIComponent((name + ' ' + addr).trim()) };
+    }).filter(x => x.name);
+    return json({ ok: true, places: items });
+  } catch (e) { console.error('place', e && e.message); return no('place_bad', 502); }
+}
 
 async function listCourses(request, env, sp) {
   const a = await reader(request, env.DB);
