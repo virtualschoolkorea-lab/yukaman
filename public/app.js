@@ -54,6 +54,7 @@
     ask_len: '5자 이상 300자 안으로 적기', identity_bad: '본인인증 확인 실패. 다시 하기', identity_denied: '만 19세 이상 남성만 가입 가능', identity_dup: '이미 가입한 분. MY에서 복구 코드로 돌아오기', identity_off: '본인인증 준비 중',
     kakao_bad: '카카오 로그인 확인 실패. 다시 하기', kakao_off: '카카오 로그인 준비 중', kakao_taken: '이 기기는 다른 카카오 계정과 연결됨. 로그아웃 뒤 다시 하기', kakao_mismatch: '가입할 때 쓴 카카오 계정으로 하기', kakao_used: '이미 가입한 카카오 계정. 카카오로 다시 시작하기', kakao_leave: '카카오 연결을 끊어야 탈퇴 가능', kakao_closed: '새 가입은 네이버 로그인으로만',
     naver_bad: '네이버 로그인 확인 실패. 다시 하기', naver_off: '네이버 로그인 준비 중', naver_taken: '이 기기는 다른 계정과 연결됨. 로그아웃 뒤 다시 하기', naver_mismatch: '가입할 때 쓴 네이버 계정으로 하기', naver_used: '이미 가입한 네이버 계정. 네이버로 다시 시작하기', naver_leave: '네이버 연동을 끊어야 탈퇴 가능', naver_required: '네이버 로그인으로 가입하기', naver_not_dad: '아빠만 가입 가능', naver_gender: '성별 제공 동의 필요',
+    notice_title: '공지 제목은 2~40자로 적기', notice_body: '공지 내용은 1000자까지',
     terms: '약관 동의 필요', user_blocked: '차단한 아빠의 글', block_self: '나 자신은 차단 불가', block_staff: '운영 계정은 차단 불가', review_bad: '맞지 않는 심사용 코드', review_off: '심사용 입구 닫힘',
     // 코스(12-02). 서버 createCourse의 오류 이름과 같게
     private: '개인정보로 보이는 말이 있음. 지우고 다시 올리기', age: '아이 나이 다시 고르기',
@@ -291,6 +292,8 @@
     qnaList: () => remote.call('GET', '/qna'),
     ask: b => remote.call('POST', '/qna', b),
     adminQna: b => remote.call('POST', '/admin/qna', b),
+    notices: () => remote.call('GET', '/notices'),
+    adminNotice: b => remote.call('POST', '/admin/notice', b),
     verifyIdentity: id => remote.call('POST', '/verify/identity', { id }),
     kakaoStart: () => remote.call('GET', '/login/kakao/start'),
     kakaoLogin: (code, redirect_uri) => remote.call('POST', '/login/kakao', { code, redirect_uri }),
@@ -495,7 +498,9 @@
       return { ok: true, posts: d.posts.filter(p => !p.deleted && p.cat !== 'course' && !this.blocks().includes(p.user_id) && heat(p) >= 2).sort((a, b) => heat(b) - heat(a) || b.id - a.id).slice(0, 3).map(p => this.card(p)) };
     },
     async qnaList() { return { ok: true, items: [] }; },
-    async ask() { return { ok: true }; }
+    async ask() { return { ok: true }; },
+    // 홈 공지(12-03): 시험 모드는 sample-data.js의 견본 공지(관리자 화면은 시험 모드에서 열리지 않는다)
+    async notices() { const at = h => new Date(Date.now() - (h || 0) * 3600e3).toISOString(); return { ok: true, notices: ((window.YK_SAMPLE || {}).notices || []).map(n => ({ id: n.id, title: n.title, body: n.body || '', created: at(n.h), updated: null })) }; }
   };
 
   async function api(name) {
@@ -2321,7 +2326,18 @@
     // 항목별로 접어 두고 건수만 먼저 보인다(11-05 운영자 "다 늘어놓진 않을꺼지? 접어두거나"). 처리할 것이 있는 칸은 건수가 노랗게. 처리할 일이 있는 칸부터 놓는다
     const adm = (key, title, count, hot, body) => '<details class="adm" data-adm="' + key + '"' + (admOpen.has(key) ? ' open' : '') + '><summary><b>' + title + '</b>' + (count ? '<span class="admn' + (hot ? ' due' : '') + '">' + count + '</span>' : '') + '</summary><div class="admb">' + body + '</div></details>';
     const todo = (n, unit) => n + unit;
+    // 홈 공지(12-03): 새 공지 칸 + 올린 공지마다 고치기 · 내리기. 홈에는 맨 위 notice_home개만 보인다
+    const nts = r.notices || [], ntHome = r.notice_home || 3;
+    const ntForm = '<div class="appl" data-nt="0"><div class="meta"><b>새 공지</b></div>'
+      + '<input class="inp" data-f="t" maxlength="40" placeholder="제목(2~40자)" aria-label="공지 제목" style="margin-top:6px">'
+      + '<textarea class="inp" data-f="b" rows="4" maxlength="1000" style="min-height:96px;margin-top:8px" aria-label="공지 내용" placeholder="내용(비워도 됨, 1000자까지). 홈에서 제목을 누르면 보임."></textarea>'
+      + '<button type="button" class="btn primary small" data-nta="add" style="margin-top:8px">홈에 올리기</button></div>';
+    const ntCard = (x, i) => '<div class="appl" data-nt="' + x.id + '"><div class="meta"><b>' + (i < ntHome ? '홈에 보임' : '홈에 안 보임(최근 ' + ntHome + '개만)') + '</b><span class="time">' + ago(x.created) + (x.updated ? ' · 고침' : '') + '</span></div>'
+      + '<input class="inp" data-f="t" maxlength="40" value="' + esc(x.title) + '" aria-label="공지 제목" style="margin-top:6px">'
+      + '<textarea class="inp" data-f="b" rows="3" maxlength="1000" style="min-height:80px;margin-top:8px" aria-label="공지 내용">' + esc(x.body) + '</textarea>'
+      + '<div class="two" style="margin-top:8px"><button type="button" class="btn primary small" data-nta="edit">저장</button><button type="button" class="btn line small" data-nta="delete">내리기</button></div></div>';
     view.innerHTML = '<section class="pad">'
+      + adm('notice', '홈 공지', nts.length ? todo(Math.min(nts.length, ntHome), '개 보임') : '', false, ntForm + nts.map(ntCard).join(''))
       + adm('reports', '신고함', todo(reports.length, '건'), reports.length > 0, reports.length ? reports.map(x => '<div class="appl" data-rk="' + esc(x.kind) + '" data-rt="' + x.target_id + '"><div class="meta"><b>' + (x.kind === 'post' ? '글' : '댓글') + ' · ' + esc(x.author || '(탈퇴)') + '</b><span class="time">' + x.n + '명 · ' + ago(x.first_at) + '</span></div>'
         + (x.gone ? '<small>이미 지워진 글</small>' : '<p>' + (x.title ? '<b>' + esc(x.title) + '</b>\n' : '') + esc(x.preview || '') + '</p>') + (x.reasons ? '<small>사유: ' + esc(x.reasons) + '</small>' : '')
         + (x.post_id && !x.gone ? '<a class="lk2" href="#/p/' + x.post_id + '">글 열기</a>' : '')
@@ -2371,7 +2387,24 @@
     const mk = ev.target.closest('#invMake');
     const rp = ev.target.closest('[data-rp]');
     const qaa = ev.target.closest('[data-qaa]');
+    const nta = ev.target.closest('[data-nta]');
     try {
+      if (nta) {
+        const card = nta.closest('[data-nt]'), id = +card.dataset.nt, act = nta.dataset.nta;
+        if (act === 'delete') {
+          if (!confirm('이 공지 내리기(홈에서 사라지고 되돌릴 수 없음)')) return;
+          await api('adminNotice', { action: 'delete', id });
+          toast('공지 내리기 완료');
+        } else {
+          const title = $('[data-f=t]', card).value.trim(), body = $('[data-f=b]', card).value.trim();
+          if (len(title) < 2) { toast(MSG.notice_title, 'err'); return; }
+          nta.disabled = true;
+          try { await api('adminNotice', { action: act, id, title, body }); } catch (e) { nta.disabled = false; throw e; }
+          toast(act === 'add' ? '공지 올리기 완료' : '공지 고치기 완료');
+        }
+        store.del('ntc'); noticeCache = [];
+        view.removeEventListener('click', adminClick); render(); return;
+      }
       if (qaa) {
         const card = qaa.closest('[data-qa]'), id = +card.dataset.qa;
         if (qaa.dataset.qaa === 'answer') {
@@ -2682,6 +2715,7 @@
     if (ev.target.closest('[data-ask]')) openAsk('question');
     const fx = ev.target.closest('[data-fix]'); if (fx) openAsk('fix', fx.dataset.fix);
     const kb = ev.target.closest('[data-kid]'); if (kb) pickKid(+kb.dataset.kid);
+    const nt = ev.target.closest('[data-ntc]'); if (nt) openNotice(nt.dataset.ntc);
   });
 
   // 옆으로 밀리는 칩 줄의 양쪽 화살표(11-05 운영자 "다시 왼쪽으로 돌아가는 버튼이 없어"). 그쪽에 더 있을 때만 보이고, 누르면 밀린다
@@ -2866,11 +2900,12 @@
       + '<div class="foot">' + who(p.nick, p.badge, p.rank) + '<span class="cmt">☆ ' + (p.favs || 0) + ' · 댓글 ' + (p.comments || 0) + ' · ' + ago(p.created) + '</span></div></a>';
   }
   // 가입 전(코스는 가입한 아빠만, 12-02 운영자 "네이버 남성으로만 두고"): 무엇을 하는 곳인지와 약속 세 줄, 네이버 단추. 가이드 · 아빠단은 누구나
-  function renderCMJoin() {
+  function renderCMJoin(home) {
     fab.hidden = true;
     const blocked = me && me.blocked;
     view.innerHTML = '<section class="pad">' + pageHead('👋', '아빠 코스 지도', '아이랑 다녀온 곳, 코스로 나눠요')
       + (mode === 'local' ? mockBadge() : '')
+      + (home ? '<div id="hNotice">' + noticeHtml(noticeCache) + '</div>' : '')     // 홈 공지는 가입 전 홈에도(12-03)
       + '<div class="lockbox cjoin" id="lockBox"><div class="lk">🗺️</div><h2>' + (blocked ? '이용이 제한된 계정' : '가입한 아빠만 보고 올리기 가능') + '</h2>'
       + '<p>아빠들이 아이랑 다녀온 곳을 순서대로 이은 코스. 장소마다 카카오맵으로 바로 가기.</p>'
       + (blocked ? '' : PROMISE + (socialOn() ? '<div id="lockCta">' + loginBtn('lockKakao', me ? LN() + ' 연결하기' : startWord()) + (CFG.NAVER_LOGIN ? GENDER_HINT : '') + '</div>'
@@ -2881,10 +2916,35 @@
     window.scrollTo(0, 0);
     const lk = $('#lockKakao'); if (lk) lk.addEventListener('click', loginGo);
     const g = $('#lockGo'); if (g) g.addEventListener('click', () => { if (!me) openSheet(() => render()); else openVerify(() => render()); });
+    if (home) paintNotices(renderSeq);
     // 내 컴퓨터에서 public/만 열었을 때: 서버에 한 번 물어봐야 시험 모드로 바뀐다(운영 주소에서는 묻지 않음)
     if (mode === 'server' && DEV_HOST && !me) api('courseRegions').catch(() => {}).then(() => { if (mode === 'local') render(); });
   }
   const gItem = id => GD.items.find(g => g.id === id);
+
+  // ----- 홈 공지(12-03 운영자 "홈 탭에 공지 사항 넣을 수 있는 공간을 만들어 줘") -----
+  // 관리자가 관리자 화면에서 올린 공지를 홈 머리 바로 아래에(최근 3개). 없으면 칸도 없다. 지난번 받은 것을 이 기기에 두고 먼저 그린 뒤 서버 것으로 바꾼다
+  let noticeCache = store.get('ntc', []);
+  if (!Array.isArray(noticeCache)) noticeCache = [];
+  const noticeDay = n => ymd(n.updated || n.created).slice(5);
+  function noticeHtml(list) {
+    if (!list || !list.length) return '';
+    return '<div class="ntc" role="region" aria-label="공지">' + list.map(n => '<button type="button" class="ntc-row" data-ntc="' + esc(n.id) + '"><span class="ntc-tag">공지</span><span class="ntc-t">' + esc(n.title) + '</span><span class="ntc-d">' + noticeDay(n) + '</span></button>').join('') + '</div>';
+  }
+  function paintNotices(seq) {
+    api('notices').then(r => {
+      noticeCache = (r.notices || []).slice(0, 3); store.set('ntc', noticeCache);
+      const b = $('#hNotice'); if (b && seq === renderSeq) b.innerHTML = noticeHtml(noticeCache);
+    }).catch(() => {});
+  }
+  function openNotice(id) {
+    const n = noticeCache.find(x => String(x.id) === String(id)); if (!n) return;
+    showSheet('<div class="sheet ntcsheet" role="dialog" aria-modal="true" aria-label="공지"><div class="grip"></div><span class="ntc-tag">공지</span><h2>' + esc(n.title) + '</h2>'
+      + '<p class="ntc-when">' + ymd(n.created) + (n.updated ? ' · 고침 ' + ymd(n.updated) : '') + '</p>'
+      + (n.body ? '<div class="ntc-body">' + esc(n.body) + '</div>' : '')
+      + '<button type="button" class="btn ghost" id="ntcClose">닫기</button></div>');
+    $('#ntcClose').addEventListener('click', closeSheet);
+  }
 
   // 홈(12-02 시안 화면 2): 이번 주말 어디 갈까 · 바로 거르기 · 새로 올라온 코스 · 즐겨찾기 많은 코스 · 나들이 전 확인할 것
   // 홈 머리: 계급장 타일 · '(별명)님, 어서오세요' · 다음 계급까지 남은 점수와 막대(points가 없으면 막대 없이 계급만)
@@ -2898,13 +2958,14 @@
   }
   async function renderCMHome() {
     setTab('home'); bar(brandBar());
-    if (!canRead()) { renderCMJoin(); return; }
+    if (!canRead()) { renderCMJoin(true); return; }
     fab.hidden = false;
     // 12-02 운영자 "'지역 바꾸기' 버튼 삭제하고 여기서 지역을 고정시킨다는 개념을 그냥 빼줘" → 홈은 늘 전국
     const seq = renderSeq, sido = '', age = currentAge();
     view.innerHTML = '<section class="pad">' + (mode === 'local' ? mockBadge() : '')
       // 12-03 운영자 "'주말N아빠랑' 이부분을 대시보드처럼 '(별명)님, 어서오세요'로 … '코스추천' 버튼은 삭제하고 '전국/코스0개' 이 부분을 다른거롤 적절히" → 내 계급장 · 다음 계급까지 남은 점수 · 막대
       + homeHead(store.get('rank', 0), null)
+      + '<div id="hNotice">' + noticeHtml(noticeCache) + '</div>'
       + '<div class="chips" data-keep="chome">'
       + (AGE[age] ? '<a class="chip" href="#/courses" data-cf="age:' + age + '"><span class="e">👶</span>' + esc(AGE[age].name) + '</a>' : '')
       + ['rain', 'indoor', 'free', 'stroller', 'nature'].map(k => '<a class="chip" href="#/courses" data-cf="tag:' + k + '"><span class="e">' + CTAG[k].e + '</span>' + esc(CTAG[k].name) + '</a>').join('')
@@ -2913,6 +2974,7 @@
       + '<div id="hMore"></div></section>';
     window.scrollTo(0, 0);
     let rN, rF;
+    paintNotices(seq);
     try {
       api('me').then(m => { if (seq !== renderSeq || !$('#hHead')) return; store.set('rank', m.rank); $('#hHead').outerHTML = homeHead(m.rank, m.points); }).catch(() => {});
       const all = await Promise.all([api('listCourses', { sido, limit: 4 }), api('listCourses', { sort: 'fav', limit: 6 })]);
@@ -2920,7 +2982,7 @@
       if (sido && !rN.courses.length) { rN = await api('listCourses', { limit: 4 }); rN.whole = true; }
     } catch (e) {
       if (seq !== renderSeq) return;
-      if (readDenied(e)) { renderCMJoin(); return; }
+      if (readDenied(e)) { renderCMJoin(true); return; }
       const b = $('#hNew'); if (b) b.innerHTML = empty('코스 불러오기 실패', '잠시 뒤 다시 열기');
       fail(e); return;
     }

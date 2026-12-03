@@ -143,6 +143,16 @@ CREATE TABLE IF NOT EXISTS qna (
 );
 CREATE INDEX IF NOT EXISTS qna_status ON qna (status, id);
 
+-- 홈 공지(12-03 운영자 "홈 탭에 공지 사항 넣을 수 있는 공간을 만들어 줘"). 관리자가 관리자 화면에서 올리고 고치고 내린다(내리면 줄을 지움).
+-- 홈에는 최근 3개. 누구나 읽는다(GET /api/notices). 쓴 사람은 적지 않는다(관리자만 쓴다)
+CREATE TABLE IF NOT EXISTS notices (
+  id      INTEGER PRIMARY KEY,
+  title   TEXT NOT NULL,
+  body    TEXT NOT NULL DEFAULT '',
+  created TEXT NOT NULL,
+  updated TEXT
+);
+
 -- 검색 색인(검수 27): posts_fts(FTS5, trigram)과 트리거는 deploy.py MIGRATIONS에서 한 문장씩 만든다(트리거의 BEGIN…END를 파일로 넘기면 문장이 쪼개진다).
 
 -- 횟수 제한(스팸·코드 맞히기 막기). who = 'u:<사용자 번호>' 또는 'ip:<기기 주소 해시 16자>', kind = join·post·comment·nick·code·apply·invite, at = 시각 ms.

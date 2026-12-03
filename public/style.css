@@ -1193,3 +1193,17 @@ a.btn { text-align: center; }
 .kmap[hidden] { display: none; }
 .brule { margin-top: 10px; font-size: 13px; line-height: 1.5; }
 .brule b { margin-right: 4px; }
+
+/* 홈 공지(12-03): 홈 머리 아래 노란 칸. 제목을 누르면 시트로 내용 */
+.ntc { margin-top: 12px; background: var(--but-l); border: 1.5px solid var(--but); border-radius: 14px; overflow: hidden; }
+.ntc-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 10px 14px; background: none; border: 0; font: inherit; text-align: left; color: var(--ink); cursor: pointer; }
+.ntc-row + .ntc-row { border-top: 1px solid rgba(79,63,14,.12); }
+.ntc-tag { flex: none; display: inline-block; font-size: 12px; font-weight: 800; color: #4F3F0E; background: #FFD66B; border-radius: 99px; padding: 2px 9px; line-height: 1.5; }
+.ntc-t { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ntc-d { flex: none; font-size: 12px; font-weight: 600; color: var(--sub); }
+.ntcsheet .ntc-tag { margin: 6px 0 8px; }
+.ntc-when { margin: 6px 0 0; font-size: 13px; color: var(--sub); }
+.ntc-body { margin-top: 12px; font-size: 15px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ntcsheet .btn.ghost { margin-top: 14px; }
+[data-theme=dark] .ntc { border-color: rgba(255,214,107,.35); }
+[data-theme=dark] .ntc-row + .ntc-row { border-top-color: rgba(255,214,107,.18); }

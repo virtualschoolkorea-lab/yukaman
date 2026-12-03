@@ -34,6 +34,8 @@
 //  GET    /api/qna                             답이 올라간 Q&A(누구나)
 //  POST   /api/qna {kind, ref, text}           질문하기(kind=question) · 가이드 글 제보(kind=fix, ref=글 번호). 누구나, 기기 주소당 하루 5건. 관리자 화면에 쌓인다
 //  POST   /api/admin/qna {id, action, question, answer}  관리자: answer(답을 올려 공개) · delete(지움)
+//  GET    /api/notices                         홈 공지(누구나, 최근 3개: id · title · body · created · updated). 쓴 사람은 적지 않는다(12-03)
+//  POST   /api/admin/notice {action, id, title, body}  관리자: add(올리기) · edit(고치기) · delete(내리기 = 줄을 지움). 제목 2~40자 · 내용 1000자까지
 //  POST   /api/verify/identity {id}            본인인증(포트원 조회 결과로 만 19세 이상 남성 확인, 1인 1계정). PORTONE_API_SECRET이 없으면 identity_off
 //  GET    /api/login/kakao/start               카카오 동의 화면 주소(화면이 redirect_uri와 state를 붙여 이동). KAKAO_REST_KEY가 없으면 kakao_off
 //  POST   /api/login/kakao {code, redirect_uri}  카카오 로그인: 있던 회원이면 이 기기를 그 계정에 붙이고, 처음이면 need_nick(이어서 /join으로 닉네임). 인증 전 계정이면 카카오를 연결해 인증
@@ -71,7 +73,7 @@ const C_STAYS = [30, 60, 90, 120, 180, 240];          // 머문 시간(분). 앞
 const C_WHEN = ['', 'am', 'pm', 'day'];               // 오전 · 오후 · 하루
 const C_LIM = { title: [2, 40], area: [1, 10], note: [0, 300], stops: [2, 5], name: [1, 30], tip: [0, 80], tags: 4 };
 const FAV_KINDS = ['course', 'guide', 'dad'];
-const LIM = { title: [2, 60], body: [1, 3000], comment: [1, 1000], answer: [20, 500], ask: [5, 300], qa: [2, 1000], list: 20, listMax: 50 };
+const LIM = { title: [2, 60], body: [1, 3000], comment: [1, 1000], answer: [20, 500], ask: [5, 300], qa: [2, 1000], list: 20, listMax: 50, notice: [2, 40], noticeBody: 1000, noticeHome: 3 };
 const RATE = {                                        // [횟수, 기간 ms]
   join: [20, 600000], post: [10, 3600000], comment: [60, 3600000], nick: [1, 7 * 86400000],   // 닉네임은 7일에 1번(사칭 방어, 검수 16)
   code: [10, 600000], apply: [3, 86400000], invite: [10, 86400000], recover: [10, 600000], report: [10, 86400000], ask: [5, 86400000], identity: [10, 600000], kakao: [30, 600000], naver: [30, 600000], place: [60, 3600000], block: [60, 86400000], review: [10, 600000],
@@ -174,6 +176,7 @@ export async function handleApi(request, env) {
       if (m === 'GET') return qnaList(env);
       if (m === 'POST') return ask(request, env);
     }
+    if (seg[0] === 'notices' && !seg[1] && m === 'GET') return noticeList(env);
     if (seg[0] === 'posts' && isId(seg[1]) && !seg[2]) {
       if (m === 'GET') return getPost(request, env, +seg[1], u.searchParams);
       if (m === 'DELETE') return deletePost(request, env, +seg[1]);
@@ -505,6 +508,13 @@ async function toggleFav(request, env) {
 
 // ----- Q&A · 제보(11-05 휴먼쌤 "하단에 '질문하기' 기능을 추가해서 관리자가 해당 질문을 보고 추가할 수 있도록") -----
 // 답을 올리기 전에는 공개되지 않는다. 쓴 사람은 저장하지 않고, 도배를 막는 횟수 기록(기기 주소 해시)만 이틀 안에 지운다.
+// 홈 공지(12-03): 누구나 읽는다(가입 전 홈에도 보인다). 최근 것부터 LIM.noticeHome개
+const NOTICE_COLS = 'id, title, body, created, updated';
+async function noticeList(env) {
+  const rs = await env.DB.prepare('SELECT ' + NOTICE_COLS + ' FROM notices ORDER BY id DESC LIMIT ?1').bind(LIM.noticeHome).all();
+  return json({ ok: true, notices: rs.results || [] });
+}
+
 async function qnaList(env) {
   const rs = await env.DB.prepare("SELECT id, question, answer, answered_at FROM qna WHERE status = 'published' ORDER BY answered_at DESC LIMIT 100").all();
   return json({ ok: true, items: rs.results || [] });
@@ -1203,7 +1213,7 @@ function eraseUser(db, uid, keepRow) {
     db.prepare('UPDATE invites SET revoked = 1 WHERE owner_id = ?1 AND used_by IS NULL').bind(uid),
     db.prepare('DELETE FROM applications WHERE user_id = ?1').bind(uid),
     db.prepare('DELETE FROM user_blocks WHERE user_id = ?1 OR blocked_id = ?1').bind(uid),
-    db.prepare('UPDATE reports SET user_id = 0 WHERE user_id = ?1').bind(uid),   // 내가 한 신고는 누가 했는지 모르게 바꿔 처리 기록으로 남긴다(처리방침 8절)
+    db.prepare('UPDATE reports SET user_id = 0 WHERE user_id = ?1').bind(uid),   // 내가 한 신고는 누가 했는지 모르게 바꿔 처리 기록으로 남긴다(처리방침 '계정과 데이터 삭제')
     db.prepare('DELETE FROM acts WHERE who = ?1').bind('u:' + uid),
     keepRow ? db.prepare('UPDATE users SET token_hash = ?1 WHERE id = ?2').bind(offToken(uid), uid) : db.prepare('DELETE FROM users WHERE id = ?1').bind(uid)
   ]);
@@ -1284,7 +1294,7 @@ async function admin(request, env, what, method) {
   if (!isAdmin(a.user)) return no('forbidden', 403);
   const db = env.DB;
   if (what === 'queue' && method === 'GET') {
-    const [q, us, inv, rp, qa, qp] = await db.batch([
+    const [q, us, inv, rp, qa, qp, nt] = await db.batch([
       db.prepare("SELECT ap.id, ap.user_id, ap.stage, ap.answer, ap.created, u.nick FROM applications ap JOIN users u ON u.id = ap.user_id WHERE ap.status = 'pending' ORDER BY ap.id"),
       db.prepare("SELECT u.id, u.nick, u.created, u.verified, u.verified_how, u.blocked, u.role, i.nick AS inviter, (SELECT COUNT(*) FROM posts p WHERE p.user_id = u.id AND p.deleted IS NULL) AS posts "
         + "FROM users u LEFT JOIN users i ON i.id = u.invited_by WHERE u.role != 'official' ORDER BY u.id DESC LIMIT 200"),
@@ -1298,9 +1308,11 @@ async function admin(request, env, what, method) {
         + "CASE WHEN r.kind = 'post' THEN (SELECT p.deleted FROM posts p WHERE p.id = r.target_id) ELSE (SELECT c.deleted FROM comments c WHERE c.id = r.target_id) END AS gone "
         + "FROM reports r WHERE r.handled IS NULL GROUP BY r.kind, r.target_id ORDER BY first_at"),
       db.prepare("SELECT id, kind, ref, question, created FROM qna WHERE status = 'pending' ORDER BY id"),
-      db.prepare("SELECT id, question, answer, answered_at FROM qna WHERE status = 'published' ORDER BY answered_at DESC LIMIT 50")
+      db.prepare("SELECT id, question, answer, answered_at FROM qna WHERE status = 'published' ORDER BY answered_at DESC LIMIT 50"),
+      db.prepare('SELECT ' + NOTICE_COLS + ' FROM notices ORDER BY id DESC LIMIT 20')     // 홈 공지(12-03). 홈에는 맨 위 LIM.noticeHome개만 보인다
     ]);
     return json({ ok: true, queue: q.results || [], users: us.results || [], reports: rp.results || [], qna: qa.results || [], qna_published: qp.results || [],
+      notices: nt.results || [], notice_home: LIM.noticeHome,
       invites: (inv.results || []).map(x => ({ code: showCode(x.code), note: x.note, used: x.used_by != null })) });
   }
   if (what === 'qna' && method === 'POST') {
@@ -1318,6 +1330,26 @@ async function admin(request, env, what, method) {
     if (len(answer) < LIM.qa[0] || len(answer) > LIM.qa[1]) return no('answer_len');
     await db.prepare("UPDATE qna SET question = ?1, answer = ?2, status = 'published', answered_at = ?3, answered_by = ?4 WHERE id = ?5").bind(question, answer, nowIso(), a.user.id, id).run();
     return json({ ok: true });
+  }
+  // 홈 공지(12-03 운영자 "홈 탭에 공지 사항 넣을 수 있는 공간을 만들어 줘"): add · edit · delete(내리기 = 줄을 지움)
+  if (what === 'notice' && method === 'POST') {
+    const b = await readJson(request);
+    const action = String(b && b.action || ''), id = +(b && b.id) || 0;
+    if (!['add', 'edit', 'delete'].includes(action)) return no('bad_json');
+    if (action !== 'add' && !(await db.prepare('SELECT id FROM notices WHERE id = ?1').bind(id).first())) return no('not_found', 404);
+    if (action === 'delete') {
+      await db.prepare('DELETE FROM notices WHERE id = ?1').bind(id).run();
+      return json({ ok: true });
+    }
+    const title = str(b.title, 80), body = str(b.body, LIM.noticeBody + 200);
+    if (len(title) < LIM.notice[0] || len(title) > LIM.notice[1]) return no('notice_title');
+    if (len(body) > LIM.noticeBody) return no('notice_body');
+    if (action === 'edit') {
+      await db.prepare('UPDATE notices SET title = ?1, body = ?2, updated = ?3 WHERE id = ?4').bind(title, body, nowIso(), id).run();
+      return json({ ok: true, id });
+    }
+    const r = await db.prepare('INSERT INTO notices (title, body, created) VALUES (?1, ?2, ?3)').bind(title, body, nowIso()).run();
+    return json({ ok: true, id: r.meta && r.meta.last_row_id });
   }
   if (what === 'report' && method === 'POST') {
     const b = await readJson(request);

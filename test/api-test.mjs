@@ -155,13 +155,7 @@ for (const bad of ['운영진', '휴먼쌤', 'yukaman', 'adm1n', '매니저1']) 
 }
 // 12-03 관리자는 '관리자' 별명을 쓸 수 있다(일반 회원은 그대로 막힘)
 r = await call('PATCH', '/me', A, { nick: '관리자/청주/24' });
-ok(r.data.error === 'nick_reserved', '일반 회원은 관리자 별명 못 씀');
-{
-  const was = (await call('GET', '/me', ADMIN)).data.user.nick;
-  r = await call('PATCH', '/me', ADMIN, { nick: '관리자/청주/24' });
-  ok(r.data.ok, '관리자는 관리자 별명 가능');
-  await call('PATCH', '/me', ADMIN, { nick: was });
-}
+ok(r.data.error === 'nick_reserved', '일반 회원은 관리자 별명 못 씀');   // 관리자 쪽은 관리자 코드로 가입한 뒤에 본다
 
 // 새 댓글 배지: A의 글에 C가 댓글 → A에게 1, 보면 0. 내 댓글은 세지 않는다(앞서 A가 단 댓글)
 r = await call('GET', '/me', A);
@@ -208,6 +202,9 @@ ok(r.status === 403, '일반 회원은 관리자 화면 금지');
 r = await call('POST', '/join', ADMIN, { terms: true, nick: N('시험관' + stamp), invite: 'TESTADMN' });
 ok(r.data.user.role === 'admin' && r.data.user.verified === true, '관리자 코드');
 const recAdmin = r.data.recovery;
+// 12-03 관리자는 '관리자' 별명을 쓸 수 있다(일반 회원은 위에서 막힘)
+r = await call('PATCH', '/me', ADMIN, { nick: '관리자/청주/24' });
+ok(r.data.ok, '관리자는 관리자 별명 가능');
 r = await call('POST', '/posts', ADMIN, { cat: 'etc', title: '운영 안내 ' + stamp, body: '운영 글' });
 ok(r.data.post.badge === 'admin', '관리자 글에 운영 표시');
 await call('DELETE', `/posts/${r.data.id}`, ADMIN);
@@ -376,6 +373,33 @@ ok(r.data.qna.length === 0 && r.data.qna_published.length === 1, '대기는 비�
 r = await call('POST', '/admin/qna', ADMIN, { id: qq.id, action: 'delete' });
 r = await call('GET', '/qna');
 ok(r.data.ok && r.data.items.length === 0, 'Q&A 내리기');
+
+// 홈 공지(12-03): 누구나 읽고, 관리자만 올리고 고치고 내린다
+r = await call('GET', '/notices');
+ok(r.status === 200 && Array.isArray(r.data.notices), '로그인 없이 공지 읽기');
+r = await call('POST', '/admin/notice', null, { action: 'add', title: '공지 시험', body: '' });
+ok(r.status === 401, '토큰 없이 공지 올리기 금지');
+r = await call('POST', '/admin/notice', G, { action: 'add', title: '공지 시험', body: '' });
+ok(r.status === 403, '일반 회원은 공지 올리기 금지');
+r = await call('POST', '/admin/notice', ADMIN, { action: 'add', title: '짧', body: '' });
+ok(r.data.error === 'notice_title', '공지 제목이 너무 짧음');
+r = await call('POST', '/admin/notice', ADMIN, { action: 'add', title: '공지 시험 ' + stamp, body: '첫 줄\n둘째 줄' });
+ok(r.data.ok && r.data.id, '공지 올리기');
+const ntId = r.data.id;
+r = await call('GET', '/notices');
+ok(r.data.notices[0].id === ntId && r.data.notices[0].body === '첫 줄\n둘째 줄' && !r.data.notices[0].updated && !('uid' in r.data.notices[0]), '올린 공지가 맨 위');
+r = await call('POST', '/admin/notice', ADMIN, { action: 'edit', id: ntId, title: '고친 공지 ' + stamp, body: '' });
+ok(r.data.ok, '공지 고치기');
+r = await call('GET', '/notices');
+ok(r.data.notices[0].title === '고친 공지 ' + stamp && r.data.notices[0].updated, '고친 공지와 고친 시각');
+r = await call('GET', '/admin/queue', ADMIN);
+ok(r.data.notices.some(x => x.id === ntId) && r.data.notice_home === 3, '관리자 화면에 공지 목록');
+r = await call('POST', '/admin/notice', ADMIN, { action: 'delete', id: ntId });
+ok(r.data.ok, '공지 내리기');
+r = await call('GET', '/notices');
+ok(!r.data.notices.some(x => x.id === ntId), '내린 공지는 홈에서 사라짐');
+r = await call('POST', '/admin/notice', ADMIN, { action: 'delete', id: ntId });
+ok(r.status === 404, '없는 공지 내리기');
 
 // 지금 뜨는 글: 글쓴이가 아닌 두 사람이 댓글을 달아야 뜬다
 r = await call('GET', '/posts/hot');
