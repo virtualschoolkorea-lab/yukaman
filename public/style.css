@@ -11,7 +11,7 @@
   --pu: #6D28D9; --pu-l: #F0E9FF; --te: #0F766E; --te-l: #E0F5F2; --pk: #BE185D; --pk-l: #FDE7F1; --gy: #525A6B; --gy-l: #EEEDE6;
   --shadow: 0 1px 2px rgba(27,31,42,.04), 0 6px 18px rgba(27,31,42,.06);
   --tabh: 64px; --r: 18px;
-  color-scheme: light;
+  color-scheme: only light;     /* 'only' = 폰 브라우저의 강제 어둡게(삼성 인터넷 · 크롬 자동 다크)가 '밝게'를 덮지 못하게(12-03 운영자 "기기가 다크모드 되어 있으면 밝게를 눌러도 더 안 밝아지는데") */
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; background: #F3EFE4; }
