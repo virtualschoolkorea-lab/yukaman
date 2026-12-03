@@ -111,12 +111,12 @@
   // 계급(11-05 운영자 "1안 좋아 대신 앞에 계급이모티콘도 붙여줘 있잖아 짝대기부터해서"). 재미로만 쓰고 권한 차이는 없다. at·days는 server/app.js RANK_AT·RANK_DAYS와 같게
   // 진급은 점수와 복무일을 둘 다 채워야 한다(11-05 운영자 "진급 조건을 조금 까다롭게 해서 모두가 너무 빨리 진급하지 않도록")
   const RANKS = [
-    { name: '이병', at: 0, days: 0, line: '신병 왔습니다. 일단 기저귀부터.' },
-    { name: '일병', at: 20, days: 7, line: '분유 타는 손이 빨라졌습니다.', pass: '30분' },
-    { name: '상병', at: 60, days: 30, line: '오늘 밤 야간 근무도 이상 무.', pass: '1시간' },
-    { name: '병장', at: 150, days: 90, line: '울음소리만 들어도 원인을 압니다.', pass: '2시간' },
-    { name: '예비군', at: 400, days: 180, line: '전역했지만 부르면 옵니다.', pass: '반나절' },
-    { name: '민방위', at: 1000, days: 365, line: '후배 아빠들은 제가 챙깁니다.', pass: '하루' }
+    { name: '이병', at: 0, days: 0, line: '신병 왔습니다. 첫 출동 준비 중.' },     // 계급 문구는 나들이 출동으로(12-03 운영자 "이거 좋네 이대로")
+    { name: '일병', at: 20, days: 7, line: '동네 지리는 이제 압니다.', pass: '30분' },
+    { name: '상병', at: 60, days: 30, line: '이번 주말도 출동, 이상 무.', pass: '1시간' },
+    { name: '병장', at: 150, days: 90, line: '주차 · 화장실 · 맛집까지 꿰고 있습니다.', pass: '2시간' },
+    { name: '예비군', at: 400, days: 180, line: '전역했지만 주말엔 출동합니다.', pass: '반나절' },
+    { name: '민방위', at: 1000, days: 365, line: '후배 아빠들 코스는 제가 짭니다.', pass: '하루' }
   ];
   const INVITE_PTS = 10, INVITE_PTS_MAX = 10;     // server/app.js와 같게(11-05 운영자 "다른 아빠들을 초대하면 진급 포인트가 올라가는 제도")
   const rankLevel = (pts) => { let i = 0; while (RANKS[i + 1] && pts >= RANKS[i + 1].at) i++; return i; };   // 12-02 진급은 점수만
@@ -225,7 +225,7 @@
   const canRead = canWrite;   // 커뮤니티 읽기 자격은 쓰기와 같다
   const pub = u => ({ id: u.id, nick: u.nick, created: u.created, verified: !!u.verified, role: 'user', how: u.how || '', blocked: false, terms: true });
   // 차단 단추를 보일지: 나와 운영·자료실 계정의 글에는 없다(서버 blockUser와 같게)
-  const canBlock = x => false;   // 12-02 운영자 "차단 기능도 빼줘"(옛 조건: 나 · 운영 계정 아님 · 글쓰기 가능)
+  const canBlock = x => me && x.uid !== me.id && canWrite() && x.badge !== 'admin' && x.badge !== 'official';   // 12-02에 껐다가 12-03 커뮤니티를 되살리며 다시 켬
   // 초대 링크(#/join/코드)의 코드는 이 기기에 남겨 둔다 — 주소가 #/me로 바뀌거나 새로고침해도 사라지지 않게(11-04 검수 6). 쓰이면 지운다.
   let pendingInvite = store.get('invite', '');
   let invitePrompted = false;          // 이번에 열어 둔 동안 초대 시트를 한 번만 자동으로 띄운다("둘러보기"를 눌렀는데 MY마다 다시 뜨지 않게)
@@ -600,6 +600,7 @@
   const myBtn = () => '<a class="mybtn' + (parse().name === 'me' ? ' on' : '') + '" href="#/me" aria-label="MY">MY<i class="dot" id="meDot" aria-label="새 답"' + (meDotOn ? '' : ' hidden') + '></i></a>';
   // 코스 지도판은 MY가 아래 탭에 있어(12-02 시안 3판) 앱 바 동그라미를 두지 않는다
   const bar = h => { appbar.innerHTML = h + (CM || h.indexOf('submitTop') >= 0 ? '' : myBtn()); appbar.classList.toggle('isbrand', h.indexOf('class="brand"') >= 0); };
+  function setFab(h, label) { fab.setAttribute('href', h); fab.setAttribute('aria-label', label); const s = fab.querySelector('span'); if (s) s.textContent = label; }
   // 코스 지도판의 아래 탭 다섯(12-02 운영자 "탭에서는 '아빠단' 빼고 … 기존대로 'my'탭"): 홈 · 코스 · 지도 · 가이드 · MY. 새 댓글 빨간 점은 MY 탭에
   if (CM) {
     const tb = $('#tabbar'), keep = t => { const a = tb.querySelector('.tab[data-tab="' + t + '"] svg'); return a ? a.outerHTML : ''; };
@@ -609,10 +610,11 @@
       me: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zm-8 8.500c0-4 3.600-7 8-7s8 3 8 7V21H4z"/></svg>'
     };
     const tab = (t, h, name, svg, extra) => '<a href="' + h + '" class="tab" data-tab="' + t + '">' + svg + '<span>' + name + '</span>' + (extra || '') + '</a>';
-    tb.innerHTML = tab('home', '#/', '홈', keep('home')) + tab('courses', '#/courses', '코스', SVG.courses) + tab('map', '#/map', '지도', SVG.map) + tab('guide', '#/guide', '가이드', keep('guide'))
+    // 12-03 운영자 "코스 탭이랑 지도 탭을 하나로 … 탭 순서를 홈 - 가이드 - 주말코스 - 커뮤니티 - MY": 지도는 주말코스 안 위쪽으로, 질문게시판은 '커뮤니티'로 되살림
+    tb.innerHTML = tab('home', '#/', '홈', keep('home')) + tab('guide', '#/guide', '가이드', keep('guide')) + tab('courses', '#/courses', '주말코스', SVG.courses)
+      + tab('community', '#/community', '커뮤니티', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/></svg>')
       + tab('me', '#/me', 'MY', SVG.me, '<i class="dot" id="meDot" aria-label="새 댓글" hidden></i>');
-    fab.setAttribute('href', '#/cwrite'); fab.setAttribute('aria-label', '코스 올리기');
-    const fs = fab.querySelector('span'); if (fs) fs.textContent = '코스 올리기';
+    setFab('#/cwrite', '코스 올리기');
   } else {
     // index.html은 코스 지도판 탭을 먼저 그린다(12-02). COURSE_MAP을 끄면 옛 다섯(11-13): 홈 · 가이드 · 육아템 · 아빠단 · 질문(주소 #/community, data-tab=community), MY는 앱 바 동그라미
     const tb = $('#tabbar'), keep = t => { const a = tb.querySelector('.tab[data-tab="' + t + '"] svg'); return a ? a.outerHTML : ''; };
@@ -629,7 +631,7 @@
   const WIDE = window.matchMedia('(min-width: 1100px)'), RAILED = window.matchMedia('(min-width: 1280px)');
   const isWide = () => WIDE.matches, hasRail = () => RAILED.matches;
   // 부제는 11-04 운영자 말씀. 오른쪽 단추가 있는 화면(커뮤니티)은 자리가 좁아 두 줄로 접는다
-  const brandBar = () => '<div class="brand"><span class="logo">' + DAD + '</span><span class="wm" role="img" aria-label="육아맨">' + WORDMARK + '</span><span class="tagline">' + (CM ? '<span>아빠랑 나들이</span> <span>코스 지도</span>' : '<span>아빠 육아의</span> <span>모든 정보</span>') + '</span></div><div class="fill"></div>';     // 코스 지도판 문구(12-02 운영자 "'아빠 육아의 모든 정보' 대신에 '아빠랑 나들이 코스 지도'로")
+  const brandBar = () => '<div class="brand"><span class="logo">' + DAD + '</span><span class="wm" role="img" aria-label="육아맨">' + WORDMARK + '</span><span class="tagline">' + (CM ? '<span>오직 아빠들만을</span> <span>위한 공간</span>' : '<span>아빠 육아의</span> <span>모든 정보</span>') + '</span></div><div class="fill"></div>';     // 코스 지도판 문구(12-03 운영자 "'아빠랑 나들이 코스 지도' 이 부제를 그냥 '오직 아빠들만을 위한 공간'으로")
   const backBtn = to => '<button class="circ" data-back="' + esc(to) + '" aria-label="뒤로">' + ICON.back + '</button>';
   // 탭 제목(11-05 운영자 "상단에 이런 제목부분이 눈에 잘 안띄어. 심지어 홈 탭에는 이런 제목도 없어"): 노란 띠 + 그림 타일 + 큰 제목. right = 오른쪽 단추
   const pageHead = (e, t, sub, right) => '<header class="phead"><span class="pe" aria-hidden="true">' + e + '</span><div class="tx"><h1>' + esc(t) + '</h1>' + (sub ? '<p>' + esc(sub) + '</p>' : '') + '</div>' + (right || '') + '</header>';
@@ -656,14 +658,14 @@
     if (CM) {
       if (s[0] === 'courses') return { name: 'courses' };
       if (s[0] === 'c' && /^\d+$/.test(s[1] || '')) return { name: 'course', id: +s[1] };
-      if (s[0] === 'p' && /^\d+$/.test(s[1] || '')) return { name: 'redir', to: '#/c/' + s[1] };     // 코스도 글이라 옛 꼴 주소로 와도 코스로(질문이면 코스 화면이 '찾을 수 없음')
       if (s[0] === 'cwrite') return { name: 'cwrite', edit: /^\d+$/.test(s[1] || '') ? +s[1] : 0 };     // #/cwrite/<번호> = 내 코스 고치기
-      if (s[0] === 'map') return { name: 'map' };
+      if (s[0] === 'map') return { name: 'redir', to: '#/courses' };     // 12-03 지도 탭은 주말코스 위쪽으로 합침
+      // #/community · #/p/<번호> · #/write는 아래 옛 질문게시판 그대로(12-03 '커뮤니티'로 되살림). #/p/로 코스가 열리면 renderPost가 #/c/로 보낸다
       // 가이드 = 아빠들이 자주 찾는 질문(qa-data.js). #/guide/<주제> · #/qa/<질문 id>. 옛 가이드 글 주소(#/g/…)는 가이드로
       if (s[0] === 'guide') return s[1] && !QA_T[s[1]] ? { name: 'redir', to: '#/guide' } : { name: 'guide', cat: s[1] || '' };
       if (s[0] === 'qa') { const x = QA.items.find(i => i.id === s[1]); return x ? { name: 'guide', cat: x.t, open: x.id } : { name: 'redir', to: '#/guide' }; }
       if (s[0] === 'g') return { name: 'redir', to: '#/guide' };
-      if (['community', 'write', 'shop', 'calc', 'library'].indexOf(s[0]) >= 0) return { name: 'redir', to: s[0] === 'calc' || s[0] === 'library' ? '#/guide' : '#/' };
+      if (['shop', 'calc', 'library'].indexOf(s[0]) >= 0) return { name: 'redir', to: s[0] === 'calc' || s[0] === 'library' ? '#/guide' : '#/' };
     }
     if (s[0] === 'guide' && s[1] === 'age' && AGE[s[2]]) return { name: 'guideage', key: s[2] };
     if (s[0] === 'guide') return { name: 'guide', cat: s[1] && GCAT[s[1]] ? s[1] : '' };
@@ -687,6 +689,7 @@
     const r = parse();
     renderSeq++;
     closeSheet(); app.classList.remove('notab', 'composing'); fab.hidden = true;
+    if (CM) setFab(r.name === 'community' ? '#/write' : '#/cwrite', r.name === 'community' ? '질문하기' : '코스 올리기');     // 12-03 커뮤니티에서는 질문하기
     paintShell(r);
     try {
       if (r.name === 'redir') { go(r.to, true); return; }
@@ -695,7 +698,6 @@
       else if (r.name === 'courses') await renderCourses();
       else if (r.name === 'course') await renderCourse(r.id);
       else if (r.name === 'cwrite') await renderCWrite(r.edit);
-      else if (r.name === 'map') await renderMap();
       else if (r.name === 'guideage') renderGuideAge(r.key);
       else if (r.name === 'garticle') renderGuideItem(r.id);
       else if (r.name === 'calc') renderCalc(r.tab);
@@ -1615,9 +1617,13 @@
       + '<h3><span class="qm">Q</span><span class="t">' + esc(p.title) + '</span></h3><p>' + esc(p.preview || '') + '</p>'
       + '<div class="foot">' + who(p.nick, p.badge, p.rank) + '<span class="cmt">' + (p.views ? '조회 ' + p.views + ' · ' : '') + '답 ' + n + '</span></div></a>';
   }
-  const BOARD_HEAD = () => pageHead('🙋', '질문게시판', '아빠끼리 묻고 답하기');
+  const BOARD_HEAD = () => pageHead('🙋', CM ? '커뮤니티' : '질문게시판', '아빠끼리 묻고 답하기');     // 12-03 코스 지도판에서 '커뮤니티'로 되살림
+  const BOARD_NAME = CM ? '커뮤니티' : '질문게시판';
+  // 글 올리기 전 규칙 한 줄(12-03 운영자 '기존 비속어 차단 등의 규칙도 다시 되살리고'). 막는 것은 서버(badwords.js · private.js)
+  const BOARD_RULE = '<div class="about brule"><b>올리기 전에</b> 욕설 · 비하 · 광고 글은 올라가지 않음 · 아이 이름 · 학교 · 연락처는 적지 않기</div>';
   // 커뮤니티 잠금: 인증 전에는 목록·글·검색을 열지 않고, 왜 닫혀 있는지와 인증하는 길을 보여 준다
   function renderLock() {
+    if (CM) { renderCMJoin(); return; }     // 코스 지도판은 가입 안내 한 곳으로
     fab.hidden = true;
     view.innerHTML = '<section class="pad">' + BOARD_HEAD()
       + (mode === 'local' ? mockBadge() : '')
@@ -1669,7 +1675,7 @@
       // 나이 드롭다운과 검색창을 한 줄에 절반씩(11-05 운영자 "2줄로 하지 말고 칸을 절반씩 해서 1줄로"). 칸이 좁아 안내 글자를 줄였다
       + '<div class="findrow"><label class="agesel"><select id="ageSel" aria-label="아이 나이로 거르기"><option value="">전체 나이</option>' + AGES.map(x => '<option value="' + x.key + '"' + (x.key === listState.age ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>'
       + '<div class="searchbar" id="searchbar"><input id="q" type="search" placeholder="키워드 검색" aria-label="키워드로 질문 찾기" enterkeyhint="search" autocomplete="off" value="' + esc(q) + '"><button type="button" class="sx" id="qx" aria-label="검색 지우기">✕</button><button type="button" class="sgo" id="qgo">찾기</button></div></div>'
-      + (cat === 'gear' ? GEAR_BAR : '')
+      + (cat === 'gear' && !CM ? GEAR_BAR : '') + (CM ? BOARD_RULE : '')
       + (mode === 'local' ? mockBadge() : '')
       + '<div id="hotBox"></div>'
       + '<div class="list" id="list"></div><button type="button" class="more" id="more" hidden>더 보기</button>'
@@ -1748,10 +1754,10 @@
   }
   async function renderPost(id) {
     setTab('community');
-    const lockPost = () => { app.classList.remove('notab', 'composing'); bar(backBtn('#/community') + '<div class="fill atitle">질문게시판</div>'); renderLock(); };
+    const lockPost = () => { app.classList.remove('notab', 'composing'); bar(backBtn('#/community') + '<div class="fill atitle">' + BOARD_NAME + '</div>'); renderLock(); };
     if (!canRead()) { lockPost(); return; }
     app.classList.add('notab', 'composing');
-    bar(backBtn('#/community') + '<div class="fill atitle">질문게시판</div><span id="postAct"></span>');
+    bar(backBtn('#/community') + '<div class="fill atitle">' + BOARD_NAME + '</div><span id="postAct"></span>');
     view.innerHTML = '<section class="pad"><div class="loading">불러오는 중…</div></section>';
     window.scrollTo(0, 0);
     let r;
@@ -1768,6 +1774,7 @@
       if (!hidden && !(e && e.code === 'not_found')) fail(e);
       return;
     }
+    if (r.post.cat === 'course') { go('#/c/' + id, true); return; }     // 코스도 글이라 #/p/로 오면 코스 화면으로
     const p = r.post, c = catOf(p.cat), mine = me && (p.uid === me.id || me.role === 'admin');
     // 다른 아빠의 답이 달린 질문은 글쓴이에게 '삭제'를 보이지 않는다(서버도 막는다, 11-13). 관리자는 그대로
     const answered = (r.comments || []).some(x => x.uid !== p.uid), canDel = me && (me.role === 'admin' || (p.uid === me.id && !answered));
@@ -1781,7 +1788,7 @@
       + '<div class="body">' + rich(p.body) + '</div></article>'
       + '<div class="sec"><h2>답 <span id="cmtN">' + r.comments.length + '</span></h2><small class="note">아빠들이 쓴 답</small></div>'
       + '<div class="cmts" id="cmts">' + (r.comments.length ? r.comments.map(cmtItem).join('') : empty('답 기다리는 중', '경험이 있다면 첫 답 남기기')) + '</div>'
-      + gearFor(p)
+      + (CM ? '' : gearFor(p))
       + '<div class="about qnote">아빠들의 경험과 의견. 육아맨이 확인한 정보는 가이드에. 아이가 아프면 소아과나 119에 먼저 문의.<br><b>욕설 · 비하 · 혐오 표현과 광고는 올리기 불가.</b> 돌려 쓰거나 띄어 써도 걸러짐.</div>'
       + '</section>'
       + '<form class="composer" id="composer"><textarea id="cbody" rows="1" placeholder="' + esc(ph) + '" maxlength="1000"></textarea><button class="send" type="submit" aria-label="보내기">' + ICON.send + '</button></form>';
@@ -1813,14 +1820,16 @@
     });
   }
   async function delComment(cid) {
-    if (!confirm(CM ? '이 댓글 지우기' : '이 답 지우기')) return;
-    try { await api('deleteComment', cid); const el = $('#c' + cid); if (el) el.remove(); const n = $('#cmtN'); if (n) n.textContent = $$('#cmts .cmt-item').length; listState.posts = []; cState.list = []; toast(CM ? '댓글 삭제 완료' : '답 삭제 완료'); }
+    const cw = CM && parse().name === 'course';     // 코스엔 댓글, 커뮤니티엔 답
+    if (!confirm(cw ? '이 댓글 지우기' : '이 답 지우기')) return;
+    try { await api('deleteComment', cid); const el = $('#c' + cid); if (el) el.remove(); const n = $('#cmtN'); if (n) n.textContent = $$('#cmts .cmt-item').length; listState.posts = []; cState.list = []; toast(cw ? '댓글 삭제 완료' : '답 삭제 완료'); }
     catch (e) { fail(e); }
   }
   // 신고(11-05 운영자 "커뮤니티 신고기능도 넣어주고"): 사유를 고르면 운영자 신고함에 쌓인다. 남의 글·댓글에만 '신고' 버튼이 보인다
   const REPORT_WHY = ['욕설·비방', '아이 개인정보', '광고·도배', '잘못된 정보', '기타'];
   function reportFlow(kind, id) {
-    showSheet('<div class="sheet" role="dialog" aria-modal="true" aria-label="신고하기"><div class="grip"></div><h2>' + (kind === 'comment' ? (CM ? '댓글' : '답') : (CM ? '코스' : '질문')) + ' 신고하기</h2><p>운영자가 읽고 판단.</p>'
+    const cw = CM && parse().name === 'course';
+    showSheet('<div class="sheet" role="dialog" aria-modal="true" aria-label="신고하기"><div class="grip"></div><h2>' + (kind === 'comment' ? (cw ? '댓글' : '답') : (cw ? '코스' : '질문')) + ' 신고하기</h2><p>운영자가 읽고 판단.</p>'
       + '<div class="catpick" id="repWhy" style="margin-top:14px">' + REPORT_WHY.map(w => '<button type="button" class="chip" data-w="' + w + '">' + w + '</button>').join('') + '</div>'
       + '<textarea class="inp" id="repMore" rows="2" maxlength="200" style="min-height:64px;margin-top:12px" placeholder="더 적을 말이 있으면 (생략가능)" aria-label="더 적을 말"></textarea>'
       + '<div class="err" id="repErr" hidden></div>'
@@ -1839,7 +1848,7 @@
   }
   // 사용자 차단: 내 화면에서만 숨긴다. 상대는 알 수 없고, MY에서 풀 수 있다
   async function blockFlow(uid, nick) {
-    if (!confirm(nick + '님 차단하기(이 아빠의 ' + (CM ? '코스와 댓글이' : '질문과 답이') + ' 내 화면에서 사라짐. MY에서 언제든 풀기 가능)')) return;
+    if (!confirm(nick + '님 차단하기(이 아빠의 ' + (CM ? '코스 · 질문 · 댓글이' : '질문과 답이') + ' 내 화면에서 사라짐. MY에서 언제든 풀기 가능)')) return;
     try {
       await api('blockUser', uid);
       listState.posts = []; cState.list = [];
@@ -2245,7 +2254,7 @@
       + '<div class="two" style="margin-top:10px"><button type="button" class="btn line small" id="logoutBtn">이 기기 로그아웃</button>' + (me && me.role === 'admin' ? '' : '<button type="button" class="btn line small danger" id="quitBtn">탈퇴하기</button>') + '</div></div>';
   }
   function blocksBox(r) {
-    const list = [];   // 12-02 차단 기능 뺌: MY의 차단 목록도 그리지 않는다
+    const list = r.blocks || [];
     if (!list.length) return '';
     return '<div class="about" id="blockBox"><b>차단한 아빠 ' + list.length + '</b>'
       + (list.length ? list.map(x => '<div class="irow"><span class="bnick">' + esc(x.nick) + '</span><button type="button" class="edit" data-unblock="' + x.id + '">풀기</button></div>').join('') : '<p class="sm">질문이나 답의 차단 단추로 내 화면에서 숨기기 가능.</p>') + '</div>';
@@ -2878,6 +2887,15 @@
   const gItem = id => GD.items.find(g => g.id === id);
 
   // 홈(12-02 시안 화면 2): 이번 주말 어디 갈까 · 바로 거르기 · 새로 올라온 코스 · 즐겨찾기 많은 코스 · 나들이 전 확인할 것
+  // 홈 머리: 계급장 타일 · '(별명)님, 어서오세요' · 다음 계급까지 남은 점수와 막대(points가 없으면 막대 없이 계급만)
+  function homeHead(lv, pts) {
+    lv = RANKS[lv] ? lv : 0;
+    const name = (me && (nickParts(me.nick).name || me.nick)) || '아빠', nx = RANKS[lv + 1];
+    const sub = RANKS[lv].name + (pts == null ? '' : nx ? ' · ' + nx.name + '까지 ' + Math.max(0, nx.at - pts) + '점' : ' · 마지막 계급');
+    const pct = pts == null ? 0 : nx ? Math.min(100, Math.max(4, Math.round((pts - RANKS[lv].at) / (nx.at - RANKS[lv].at) * 100))) : 100;
+    return '<header class="phead hhead" id="hHead"><span class="pe" aria-hidden="true">' + rankMark(lv) + '</span><div class="tx"><h1>' + esc(name) + '님, 어서오세요</h1><p>' + esc(sub) + '</p>'
+      + (pts == null ? '' : '<div class="rbar" role="progressbar" aria-label="다음 계급까지" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>') + '</div></header>';
+  }
   async function renderCMHome() {
     setTab('home'); bar(brandBar());
     if (!canRead()) { renderCMJoin(); return; }
@@ -2885,7 +2903,8 @@
     // 12-02 운영자 "'지역 바꾸기' 버튼 삭제하고 여기서 지역을 고정시킨다는 개념을 그냥 빼줘" → 홈은 늘 전국
     const seq = renderSeq, sido = '', age = currentAge();
     view.innerHTML = '<section class="pad">' + (mode === 'local' ? mockBadge() : '')
-      + pageHead('🧭', '주말N아빠랑', '아빠들이 다녀온 코스', '<button type="button" class="edit" id="pickBtn">🎲 코스 추천</button>')
+      // 12-03 운영자 "'주말N아빠랑' 이부분을 대시보드처럼 '(별명)님, 어서오세요'로 … '코스추천' 버튼은 삭제하고 '전국/코스0개' 이 부분을 다른거롤 적절히" → 내 계급장 · 다음 계급까지 남은 점수 · 막대
+      + homeHead(store.get('rank', 0), null)
       + '<div class="chips" data-keep="chome">'
       + (AGE[age] ? '<a class="chip" href="#/courses" data-cf="age:' + age + '"><span class="e">👶</span>' + esc(AGE[age].name) + '</a>' : '')
       + ['rain', 'indoor', 'free', 'stroller', 'nature'].map(k => '<a class="chip" href="#/courses" data-cf="tag:' + k + '"><span class="e">' + CTAG[k].e + '</span>' + esc(CTAG[k].name) + '</a>').join('')
@@ -2893,21 +2912,11 @@
       + '<div class="sec"><h2>새로 올라온 코스</h2><a class="all" href="#/courses" data-cf="all">전체 보기 →</a></div><div class="list" id="hNew"><div class="loading">불러오는 중…</div></div>'
       + '<div id="hMore"></div></section>';
     window.scrollTo(0, 0);
-    // 코스 추천(12-02 운영자 "A안으로 해줘", 같은 날 '코스 뽑기' → '코스 추천'): 최근 코스 50개 중 하나를 아무거나 열기. 방금 연 것은 다음에 피한다
-    $('#pickBtn').addEventListener('click', async ev => {
-      const b = ev.currentTarget; b.disabled = true;
-      try {
-        const r = await api('listCourses', { limit: 50 }), last = store.get('lastPick', 0);
-        const list = r.courses.length > 1 ? r.courses.filter(x => x.id !== last) : r.courses;
-        if (!list.length) { toast('아직 코스 없음'); return; }
-        const c = list[Math.floor(Math.random() * list.length)];
-        store.set('lastPick', c.id); location.hash = '#/c/' + c.id;
-      } catch (e) { fail(e); } finally { b.disabled = false; }
-    });
-    let rN, rF, rR;
+    let rN, rF;
     try {
-      const all = await Promise.all([api('listCourses', { sido, limit: 4 }), api('listCourses', { sort: 'fav', limit: 6 }), api('courseRegions')]);
-      rN = all[0]; rF = all[1]; rR = all[2];
+      api('me').then(m => { if (seq !== renderSeq || !$('#hHead')) return; store.set('rank', m.rank); $('#hHead').outerHTML = homeHead(m.rank, m.points); }).catch(() => {});
+      const all = await Promise.all([api('listCourses', { sido, limit: 4 }), api('listCourses', { sort: 'fav', limit: 6 })]);
+      rN = all[0]; rF = all[1];
       if (sido && !rN.courses.length) { rN = await api('listCourses', { limit: 4 }); rN.whole = true; }
     } catch (e) {
       if (seq !== renderSeq) return;
@@ -2916,7 +2925,6 @@
       fail(e); return;
     }
     if (seq !== renderSeq || !$('#hNew')) return;
-    const sub = $('#view .phead p'); if (sub) sub.textContent = (sido ? SIDO[sido] : '전국') + ' · 코스 ' + (sido ? rR.regions[sido] || 0 : rR.total) + '개';
     $('#hNew').innerHTML = (rN.whole ? '<p class="cnote">' + SIDO[sido] + ' 코스가 아직 없어 전국 코스</p>' : '')
       + (rN.courses.length ? rN.courses.map(ccard).join('') : '<a class="notice vcta" href="#/cwrite" style="margin-top:0"><span class="e">🗺️</span><span>아직 코스 없음. <b>첫 코스 올리기</b></span></a>');
     const ids = rN.courses.map(x => x.id), fav = rF.courses.filter(x => ids.indexOf(x.id) < 0).slice(0, 3);
@@ -2924,21 +2932,57 @@
       + '<div class="sec"><h2>나들이 전 확인할 것</h2><a class="all" href="#/guide">자주 찾는 질문 →</a></div><div class="glist" style="margin-top:0">' + ['q-safe-carseat', 'q-safe-carrier'].map(qaOf).filter(Boolean).map(qaRow).join('') + '</div>';
   }
 
-  // 코스 목록(#/courses): 지역 · 나이 · 태그 · 검색
+  // 주말코스(#/courses, 12-03 운영자 "코스 탭이랑 지도 탭을 하나로" · 머리 "'주말코스' -> '주말N아빠랑' / 가고 싶은 지역을 눌러주세요"):
+  // 위에 우리나라 지도(지역을 누르면 아래 목록이 그 지역으로, 지역 드롭다운 대신), 그 위 띠는 지금 지역 · 코스 수 · 지도 접기/펴기. 목록을 내리면 띠만 위에 붙는다
+  let cRegions = null;
   async function renderCourses() {
     setTab('courses'); bar(brandBar());
     if (!canRead()) { renderCMJoin(); return; }
     fab.hidden = false;
-    const reuse = cState.keep && cState.list.length > 0;
+    const reuse = cState.keep && cState.list.length > 0, seq = renderSeq;
     cState.keep = false;
     if (!reuse) { cState.list = []; cState.next = null; }
-    view.innerHTML = '<section class="pad">' + pageHead('🗺️', '아빠의 코스', '아이랑 다녀온 곳, 코스로')
-      + '<div class="findrow"><label class="agesel"><select id="cSido" aria-label="지역으로 거르기"><option value="">전국</option>' + SIDO_LIST.map(x => '<option value="' + x[0] + '"' + (x[0] === cState.sido ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label>'
-      + '<label class="agesel"><select id="cAge" aria-label="아이 나이로 거르기"><option value="">전체 나이</option>' + AGES.map(x => '<option value="' + x.key + '"' + (x.key === cState.age ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label></div>'
+    const fold = !!store.get('cfold', false);
+    view.innerHTML = '<section class="pad">' + pageHead('🗺️', '주말N아빠랑', '가고 싶은 지역을 눌러주세요')
+      + '<div class="mapbarw" id="mapBarW"><button type="button" class="mapbar" id="mapBar" aria-expanded="' + !fold + '" aria-controls="kmapBox"><span class="mi" aria-hidden="true">📍</span><span class="tx"><b id="mapWhere"></b></span><span class="go" id="mapGo"></span></button></div>'
+      + kmapHtml(cState.sido).replace('class="kmap"', 'class="kmap"' + (fold ? ' hidden' : ''))
+      + '<div class="findrow"><label class="agesel"><select id="cAge" aria-label="아이 나이로 거르기"><option value="">전체 나이</option>' + AGES.map(x => '<option value="' + x.key + '"' + (x.key === cState.age ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>'
+      + '<div class="searchbar"><input id="cq" type="search" placeholder="장소 · 동네 · 코스" aria-label="코스 찾기" enterkeyhint="search" autocomplete="off" value="' + esc(cState.q) + '"><button type="button" class="sx" id="cqx" aria-label="검색 지우기">✕</button><button type="button" class="sgo" id="cqgo">찾기</button></div></div>'
       + '<div class="chips" id="cTags" data-keep="ctags"><button type="button" class="chip' + (!cState.tag ? ' on' : '') + '" data-t="">전체</button>' + C_TAGS.map(t => '<button type="button" class="chip' + (cState.tag === t.key ? ' on' : '') + '" data-t="' + t.key + '"><span class="e">' + t.e + '</span>' + esc(t.name) + '</button>').join('') + '</div>'
-      + '<div class="searchbar" style="margin-top:2px"><input id="cq" type="search" placeholder="장소 · 동네 · 코스 이름" aria-label="코스 찾기" enterkeyhint="search" autocomplete="off" value="' + esc(cState.q) + '"><button type="button" class="sx" id="cqx" aria-label="검색 지우기">✕</button><button type="button" class="sgo" id="cqgo">찾기</button></div>'
       + (mode === 'local' ? mockBadge() : '')
       + '<div class="list" id="clist"></div><button type="button" class="more" id="cmore" hidden>더 보기</button></section>';
+    if (!kmapSvg) fetch('korea-map.svg').then(r => (r.ok ? r.text() : '')).then(t => {
+      if (!/^<svg[\s>]/.test(t)) return;
+      kmapSvg = t; const land = $('#kmapBox .kland'); if (land) land.innerHTML = t;
+    }).catch(() => {});
+    const box = $('#kmapBox'), mb = $('#mapBar');
+    // 띠의 글자: 지도가 보이면 '지도 접기', 접었거나 내려서 안 보이면 '지도 펴기'
+    let mapSeen = !fold;
+    const paintBar = () => {
+      const s = cState.sido, n = cRegions ? (s ? cRegions.regions[s] || 0 : cRegions.total) : null;
+      $('#mapWhere').textContent = (s ? SIDO[s] : '전국') + ' 코스' + (n == null ? '' : ' ' + n + '개');
+      const open = !box.hidden && mapSeen;
+      $('#mapGo').textContent = open ? '지도 접기 ▴' : '지도 펴기 ▾';
+      mb.setAttribute('aria-expanded', !box.hidden);
+      // .app이 overflow-x: hidden이라 sticky가 듣지 않아, 지도를 지나 내려가면 띠를 화면 위에 고정한다(자리는 감싼 칸이 지켜 글이 튀지 않음). PC는 그대로
+      const stuck = !box.hidden && !mapSeen && !isWide() && window.scrollY > 100;
+      $('#mapBarW').style.minHeight = stuck ? $('#mapBarW').offsetHeight + 'px' : '';
+      mb.classList.toggle('stuck', stuck);
+    };
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(es => { if (!$('#kmapBox')) { io.disconnect(); return; } mapSeen = es[es.length - 1].isIntersecting; paintBar(); }, { rootMargin: '-60px 0px 0px 0px', threshold: 0.15 });
+      io.observe(box);
+    }
+    mb.addEventListener('click', () => {
+      if (!box.hidden && !mapSeen) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }     // 내려 와 있으면 지도로 올라간다
+      box.hidden = !box.hidden; store.set('cfold', box.hidden); mapSeen = !box.hidden; paintBar();
+    });
+    box.addEventListener('click', ev => {
+      const btn = ev.target.closest('.kpin'); if (!btn) return;
+      cState.sido = btn.dataset.s; store.set('csido', cState.sido);
+      $$('#kmapBox .kpin').forEach(b => { const on = b === btn; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      paintBar(); loadCourses(false);
+    });
     const q = $('#cq'), sync = () => { $('#cqx').hidden = !q.value; };
     sync();
     const doSearch = () => { cState.q = q.value.trim(); q.blur(); loadCourses(false); };
@@ -2946,13 +2990,22 @@
     q.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); doSearch(); } });
     $('#cqgo').addEventListener('click', doSearch);
     $('#cqx').addEventListener('click', () => { q.value = ''; sync(); if (cState.q) { cState.q = ''; loadCourses(false); } });
-    $('#cSido').addEventListener('change', ev => { cState.sido = ev.target.value; store.set('csido', cState.sido); loadCourses(false); });
     $('#cAge').addEventListener('change', ev => { cState.age = ev.target.value; loadCourses(false); });
     $('#cTags').addEventListener('click', ev => { const b = ev.target.closest('[data-t]'); if (!b) return; cState.tag = b.dataset.t; $$('#cTags .chip').forEach(x => x.classList.toggle('on', x === b)); loadCourses(false); });
     $('#cmore').addEventListener('click', () => loadCourses(true));
+    paintBar();
+    api('courseRegions').then(r => {
+      if (seq !== renderSeq || !$('#kmapBox')) return;
+      cRegions = r;
+      $$('#kmapBox .kpin').forEach(b => {
+        const n = b.dataset.s ? r.regions[b.dataset.s] || 0 : r.total;
+        b.querySelector('b').textContent = n; b.classList.toggle('z', !n);
+        b.setAttribute('aria-label', b.dataset.name + ' 코스 ' + n + '개');
+      });
+      paintBar();
+    }).catch(e => { if (seq === renderSeq && readDenied(e)) renderCMJoin(); });
     if (reuse) { paintCourses(); window.scrollTo(0, cState.scroll); } else { window.scrollTo(0, 0); await loadCourses(false); }
-  }
-  async function loadCourses(more) {
+  }  async function loadCourses(more) {
     const list = $('#clist'), btn = $('#cmore'); if (!list) return;
     if (!more) list.innerHTML = '<div class="loading">불러오는 중…</div>';
     if (btn) { btn.disabled = true; btn.textContent = '불러오는 중…'; }
@@ -3011,47 +3064,6 @@
     return '<div class="kmap" id="kmapBox"><div class="kland">' + kmapSvg + '</div>'
       + '<svg class="klines" viewBox="0 0 ' + KMAP.w + ' ' + KMAP.h + '" aria-hidden="true" focusable="false">' + lines + dots + '</svg>' + pins + '</div>';
   }
-  async function renderMap() {
-    setTab('map'); bar(brandBar());
-    if (!canRead()) { renderCMJoin(); return; }
-    fab.hidden = false;
-    const seq = renderSeq;
-    view.innerHTML = '<section class="pad">' + pageHead('📍', '코스 지도', '지역을 누르면 그 지역 코스') + kmapHtml(cState.sido) + '<div id="mapList"></div></section>';
-    window.scrollTo(0, 0);
-    if (!kmapSvg) fetch('korea-map.svg').then(r => (r.ok ? r.text() : '')).then(t => {
-      if (!/^<svg[\s>]/.test(t)) return;
-      kmapSvg = t; const land = $('#kmapBox .kland'); if (land) land.innerHTML = t;
-    }).catch(() => {});
-    $('#kmapBox').addEventListener('click', ev => {
-      const btn = ev.target.closest('.kpin'); if (!btn) return;
-      const s = btn.dataset.s;
-      cState.sido = s; store.set('csido', s); cState.list = [];
-      $$('#kmapBox .kpin').forEach(b => { const on = b === btn; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-      loadMapList();
-    });
-    try {
-      const r = await api('courseRegions');
-      if (seq !== renderSeq) return;
-      $$('#kmapBox .kpin').forEach(b => {
-        const n = b.dataset.s ? r.regions[b.dataset.s] || 0 : r.total;
-        b.querySelector('b').textContent = n; b.classList.toggle('z', !n);
-        b.setAttribute('aria-label', b.dataset.name + ' 코스 ' + n + '개');
-      });
-    } catch (e) { if (seq !== renderSeq) return; if (readDenied(e)) { renderCMJoin(); return; } fail(e); }
-    loadMapList();
-  }
-  async function loadMapList() {
-    const box = $('#mapList'); if (!box) return;
-    const s = cState.sido, seq = renderSeq;
-    box.innerHTML = '<div class="loading">불러오는 중…</div>';
-    try {
-      const r = await api('listCourses', { sido: s, limit: 10 });
-      if (seq !== renderSeq || !$('#mapList')) return;
-      box.innerHTML = '<div class="sec"><h2>' + (s ? SIDO[s] + ' 코스' : '전국 새 코스') + '</h2></div>'
-        + (r.courses.length ? '<div class="list">' + r.courses.map(ccard).join('') + '</div>' : empty((s ? SIDO[s] + ' ' : '') + '코스 아직 없음', '다녀온 곳을 첫 코스로 올리기'));
-    } catch (e) { if (seq === renderSeq && $('#mapList')) box.innerHTML = empty('코스 불러오기 실패', '잠시 뒤 다시 열기'); }
-  }
-
   // 코스 자세히(12-02 시안 화면 4). '다녀왔어요'는 넣지 않는다(12-02 운영자 "다녀왔어요 기능은 반영하지 말고")
   function stopLinks(s, c) {
     const q = encodeURIComponent([SIDO[c.sido] || '', c.area || '', s.name].join(' ').trim()), k = s.link ? mapKind(s.link) : '';
@@ -3449,7 +3461,7 @@
     const n = r.name;
     if (CM) {
       if (n === 'courses' || n === 'course' || n === 'cwrite') return { top: 'courses', sub: '' };
-      if (n === 'map') return { top: 'map', sub: '' };
+      if (n === 'community' || n === 'post' || n === 'write') return { top: 'community', sub: n === 'community' ? (r.cat || 'all') : '' };
       if (n === 'guide' || n === 'garticle' || n === 'dads' || n === 'dad') return { top: 'guide', sub: n === 'dads' || n === 'dad' ? 'dads' : '' };
       if (n === 'me' || n === 'admin') return { top: 'me', sub: '' };
       return { top: 'home', sub: '' };
@@ -3470,8 +3482,9 @@
     if (CM) {     // 코스 지도판: 아래 탭과 같은 다섯 칸
       const sideEl = $('#side'), focusedC = sideEl.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
       const gsub = '<div class="subs"><a class="sv' + (at.top === 'guide' && !at.sub ? ' on' : '') + '" href="#/guide"><span class="e">🙋</span>자주 찾는 질문</a><a class="sv' + (at.sub === 'dads' ? ' on' : '') + '" href="#/dads"><span class="e">🤝</span>아빠단 찾기</a></div>';
-      sideEl.innerHTML = '<a class="sbrand" href="#/"><span class="logo">' + DAD + '</span><span class="bt"><span class="wm" role="img" aria-label="육아맨">' + WORDMARK + '</span><small>아빠랑 나들이 코스 지도</small></span></a>'
-        + nv('home', '#/', '홈') + nv('courses', '#/courses', '코스') + nv('map', '#/map', '지도') + nv('guide', '#/guide', '가이드') + (at.top === 'guide' ? gsub : '')
+      sideEl.innerHTML = '<a class="sbrand" href="#/"><span class="logo">' + DAD + '</span><span class="bt"><span class="wm" role="img" aria-label="육아맨">' + WORDMARK + '</span><small>오직 아빠들만을 위한 공간</small></span></a>'
+        + nv('home', '#/', '홈') + nv('guide', '#/guide', '가이드') + (at.top === 'guide' ? gsub : '') + nv('courses', '#/courses', '주말코스')
+        + nv('community', '#/community', '커뮤니티') + (at.top === 'community' ? '<div class="subs">' + [{ key: '', name: '전체', e: '🏠' }].concat(CATS).map(c => '<a class="sv' + (at.sub === (c.key || 'all') ? ' on' : '') + '" href="#/community' + (c.key ? '/' + c.key : '') + '"><span class="e">' + c.e + '</span>' + esc(c.name) + '</a>').join('') + '</div>' : '')
         + nv('me', '#/me', 'MY', '<i class="dot" id="sideDot" aria-label="새 댓글"' + (meDotOn ? '' : ' hidden') + '></i>')
         + '<div class="fill"></div>'
         + (canWrite() ? '<a class="wbtn" href="#/cwrite">' + ($('#fab svg') ? $('#fab svg').outerHTML : '') + '코스 올리기</a><a class="meb" href="#/me">' + who(me.nick, me.role === 'admin' ? 'admin' : 'dad', lv) + '</a>'

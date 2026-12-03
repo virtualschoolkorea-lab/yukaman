@@ -760,15 +760,23 @@ r = await call('GET', '/me', BA);
 ok(r.data.new_comments === 2 && Array.isArray(r.data.blocks) && r.data.blocks.length === 0, '차단 전: 새 댓글 2개, 차단 목록 비어 있음');
 r = await call('GET', '/posts/hot', BA);
 ok(r.data.posts.some(p => p.id === bbPost), '차단 전: 지금 뜨는 글에 보임');
-// 12-02 운영자 "차단 기능도 빼줘": 새 차단은 410, 남은 차단 줄이 있어도 글은 그대로 보인다
+// 12-03 커뮤니티를 되살리며 차단도 다시 켬: 차단한 사람의 글 · 댓글은 내 화면에서만 사라진다
+r = await call('POST', '/blocks', BA, { user_id: baId });
+ok(r.data.error === 'block_self', '나는 차단할 수 없다');
+r = await call('POST', '/blocks', BA, { user_id: (await call('GET', '/me', ADMIN)).data.user.id });
+ok(r.status === 403 && r.data.error === 'block_staff', '운영 계정은 차단할 수 없다');
 r = await call('POST', '/blocks', BA, { user_id: bbId });
-ok(r.status === 410 && r.data.error === 'block_off', '차단은 꺼짐(410)');
-localSql(`INSERT OR IGNORE INTO user_blocks (user_id, blocked_id, created) VALUES (${baId}, ${bbId}, '${new Date().toISOString()}')`);
+ok(r.data.ok, '차단');
 r = await call('GET', `/posts/${bbPost}`, BA);
-ok(r.status === 200, '예전 차단 줄이 있어도 글이 열림');
+ok(r.status === 403 && r.data.error === 'user_blocked', '차단한 사람의 글은 열리지 않음');
 r = await call('GET', '/posts?limit=50', BA);
-ok(r.data.posts.some(p => p.uid === bbId), '예전 차단 줄이 있어도 목록에 보임');
-// 탈퇴: 차단 줄과 신고한 사람 번호를 지운다
+ok(!r.data.posts.some(p => p.uid === bbId), '차단 뒤 목록에서 사라짐');
+r = await call('GET', `/posts/${rvPost}`, BA);
+ok(r.status === 200 && !r.data.comments.some(c => c.id === bbCmt), '남의 글에서도 차단한 사람의 댓글이 사라짐');
+r = await call('GET', '/me', BA);
+ok(r.data.blocks.length === 1 && r.data.blocks[0].id === bbId, '차단 목록에 보임');
+r = await call('GET', '/posts?limit=50', BB);
+ok(r.data.posts.some(p => p.id === baPost), '차단당한 쪽은 그대로 본다');// 탈퇴: 차단 줄과 신고한 사람 번호를 지운다
 r = await call('POST', '/reports', BB, { kind: 'post', id: baPost, reason: '시험 신고' });
 ok(r.data.ok, '탈퇴 시험용 신고');
 r = await call('POST', '/me/leave-kakao', BB, { code: 'k6', redirect_uri: RED });

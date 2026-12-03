@@ -225,7 +225,12 @@ try {
   // 차단: 차단한 아빠의 코스는 목록 · 지역 수에서 빠진다
   const regC = (await call('GET', '/courses/regions', C.t)).data.regions.gyeonggi;
   r = await call('POST', '/blocks', C.t, { user_id: A.id });
-  ok(r.status === 410, '차단은 꺼짐(12-02)');
+  ok(r.data.ok, '차단(12-03 다시 켬)');
+  r = await call('GET', '/courses/regions', C.t);
+  ok(r.data.regions.gyeonggi < regC, '차단한 아빠의 코스는 지역 수에서 빠짐');
+  r = await call('GET', '/courses?limit=50', C.t);
+  ok(!r.data.courses.some(c => c.uid === A.id), '차단한 아빠의 코스는 목록에서 빠짐');
+  await call('DELETE', '/blocks/' + A.id, C.t);
   // 장소 찾기(12-03 카카오 로컬): 로그인 필요 · 두 글자 이상 · 열쇠가 없거나 카카오가 안 되면 place_off / place_bad
   r = await call('GET', '/places?q=' + encodeURIComponent('박물관'), null);
   ok(r.status === 401, '장소 찾기는 로그인 필요');
