@@ -137,7 +137,7 @@
   const clean = (s, n) => String(s == null ? '' : s).replace(/\r\n?/g, '\n').trim().slice(0, n);
   // 닉네임 = 별명/거주지/자녀 출생연도 끝 2자리(11-05 운영자). server/app.js NICK_RE와 같게
   const NICK_RE = /^[가-힣A-Za-z0-9]{2,8}\/[가-힣]{2,6}\/\d{2}$/;
-  function checkNick(nick) { if (!NICK_RE.test(nick)) return 'nick_form'; if (RESERVED.test(foldNick(nick))) return 'nick_reserved'; return ''; }
+  function checkNick(nick, staff) { if (!NICK_RE.test(nick)) return 'nick_form'; if (!staff && RESERVED.test(foldNick(nick))) return 'nick_reserved'; return ''; }     // staff = 관리자(12-03 '관리자' 별명 허용, 서버와 같게)
   const nickParts = s => { const m = String(s || '').match(/^([^/]+)\/([^/]+)\/(\d{2})$/); return m ? { name: m[1], place: m[2], year: m[3] } : { name: '', place: '', year: '' }; };
   function checkPost(p) { if (!CAT[p.cat]) return 'cat'; const t = len(p.title), b = len(p.body); if (t < LIM.title[0] || t > LIM.title[1]) return 'title_len'; if (b < LIM.body[0] || b > LIM.body[1]) return 'body_len'; return ''; }
   // ----- 코스(12-02 코스 지도판). server/app.js SIDOS · C_TAGS · C_STAYS · C_WHEN · C_LIM과 같게 -----
@@ -204,7 +204,7 @@
     const ft = document.getElementById('sitefoot'); if (!ft) return;
     // 코스 지도판(12-02 운영자 "하단 푸터 이건 다 삭제해도 되나?"): 파는 것이 없어 운영자 · 메일 · 사업자번호 줄은 빼고, 법으로 늘 보여야 하는 개인정보처리방침과 약관 링크만. 운영자와 연락처는 처리방침 안에 있다
     if (window.YK_CONFIG && window.YK_CONFIG.COURSE_MAP) { ft.innerHTML = '<a href="terms.html">이용약관</a> · <a class="pp" href="privacy.html">개인정보처리방침</a>'; return; }
-    ft.innerHTML = '<span>운영 김수현</span> · <a href="mailto:virtualschoolkorea@gmail.com">virtualschoolkorea@gmail.com</a> · <span>사업자등록번호 465-09-03231</span> · <a href="terms.html">이용약관</a> · <a class="pp" href="privacy.html">개인정보처리방침</a>';
+    ft.innerHTML = '<span>운영 휴먼쌤 김수현</span> · <a href="mailto:humanteacher89@gmail.com">humanteacher89@gmail.com</a> · <a href="terms.html">이용약관</a> · <a class="pp" href="privacy.html">개인정보처리방침</a>';
   })();
   // 다크 모드: 저장값 auto(기기 따름) · light · dark. <html data-theme>로 CSS가 바뀐다(검수 25)
   function applyTheme() {
@@ -466,7 +466,7 @@
         courses: d.posts.filter(p => p.user_id === u.id && !p.deleted && p.cat === 'course').sort((a, b) => b.id - a.id).map(p => this.ccard(p)),
         favs: { course: favOf('course').map(f => live(+f.ref)).filter(p => p && p.cat === 'course').map(p => this.ccard(p)), guide: favOf('guide').map(f => f.ref), dad: favOf('dad').map(f => f.ref) } };
     },
-    async rename(nick) { const u = this.need(); const bad = checkNick(nick); if (bad) throw new ApiError(bad); if (this.db.users.some(x => x.id !== u.id && nickKey(x.nick) === nickKey(nick))) throw new ApiError('nick_taken', 409); u.nick = nick; this.save(); return { ok: true, user: pub(u) }; },
+    async rename(nick) { const u = this.need(); const bad = checkNick(nick, u.role === 'admin'); if (bad) throw new ApiError(bad); if (this.db.users.some(x => x.id !== u.id && nickKey(x.nick) === nickKey(nick))) throw new ApiError('nick_taken', 409); u.nick = nick; this.save(); return { ok: true, user: pub(u) }; },
     async createPost(p) {
       const u = this.needDad(); const bad = checkPost(p); if (bad) throw new ApiError(bad); const d = this.db;
       const post = { id: d.seq.post++, user_id: u.id, cat: p.cat, age: AGE[p.age] ? p.age : '', title: p.title, body: p.body, created: new Date().toISOString(), deleted: null }; d.posts.push(post); this.save();
@@ -2510,7 +2510,7 @@
     if (!/^[가-힣]{2,6}$/.test(place)) return say('거주지는 한글 2~6자로 적기(예: 청주)');
     if (!/^\d{2}$/.test(year)) return say('자녀 출생연도 끝 2자리를 숫자로 적기(예: 24)');
     const nick = name + '/' + place + '/' + year;
-    const bad = checkNick(nick); if (bad) return say(MSG[bad]);
+    const bad = checkNick(nick, rename && me && me.role === 'admin'); if (bad) return say(MSG[bad]);
     if (!rename && !$('#agree').checked) return say('약관 동의에 체크하기');
     const btn = $('#joinBtn'); btn.disabled = true;
     try {

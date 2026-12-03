@@ -153,6 +153,15 @@ for (const bad of ['운영진', '휴먼쌤', 'yukaman', 'adm1n', '매니저1']) 
   r = await call('POST', '/join', rnd(), { terms: true, nick: N(bad) });
   ok(r.data.error === 'nick_reserved', '사칭 이름 막기 ' + bad);
 }
+// 12-03 관리자는 '관리자' 별명을 쓸 수 있다(일반 회원은 그대로 막힘)
+r = await call('PATCH', '/me', A, { nick: '관리자/청주/24' });
+ok(r.data.error === 'nick_reserved', '일반 회원은 관리자 별명 못 씀');
+{
+  const was = (await call('GET', '/me', ADMIN)).data.user.nick;
+  r = await call('PATCH', '/me', ADMIN, { nick: '관리자/청주/24' });
+  ok(r.data.ok, '관리자는 관리자 별명 가능');
+  await call('PATCH', '/me', ADMIN, { nick: was });
+}
 
 // 새 댓글 배지: A의 글에 C가 댓글 → A에게 1, 보면 0. 내 댓글은 세지 않는다(앞서 A가 단 댓글)
 r = await call('GET', '/me', A);

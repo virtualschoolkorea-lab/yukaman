@@ -141,9 +141,10 @@ async function findByIdHash(db, col, h, cols) {
 
 // 닉네임 = 별명/거주지/자녀 출생연도 끝 2자리(11-05 휴먼쌤). 예: 든든이/청주/24. 이미 가입한 사람의 옛 닉네임은 바꿀 때까지 그대로 둔다. public/app.js NICK_RE와 같게
 const NICK_RE = /^[가-힣A-Za-z0-9]{2,8}\/[가-힣]{2,6}\/\d{2}$/;
-function checkNick(nick) {
+// staff = 관리자 계정: 운영 이름(관리자 · 운영 등)을 쓸 수 있다(12-03 운영자 "관리자는 별명을 관리자라고 할 수 있게 해줘야지")
+function checkNick(nick, staff) {
   if (!NICK_RE.test(nick)) return 'nick_form';
-  if (RESERVED.test(foldNick(nick))) return 'nick_reserved';
+  if (!staff && RESERVED.test(foldNick(nick))) return 'nick_reserved';
   if (nick.split('/').some(findBadWord)) return 'nick_bad';
   return '';
 }
@@ -1260,7 +1261,7 @@ async function rename(request, env) {
   if (a.err) return a.err;
   const b = await readJson(request);
   const nick = str(b && b.nick, 40);
-  const bad = checkNick(nick);
+  const bad = checkNick(nick, isAdmin(a.user));
   if (bad) return no(bad);
   if (nick === a.user.nick) return json({ ok: true, user: pubUser(a.user) });
   const other = await env.DB.prepare('SELECT id FROM users WHERE nick_key = ?1').bind(nickKey(nick)).first();
