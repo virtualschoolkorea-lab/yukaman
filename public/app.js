@@ -3073,11 +3073,6 @@
     if (k === 'kakao') return a('kakao', s.link, '카카오맵에서 보기');
     return a('kakao', 'https://map.kakao.com/link/search/' + q, '카카오맵에서 찾기');
   }
-  // 이 코스 갈 때 볼 질문: 자주 찾는 질문의 안전 · 용품에서 아이 나이로(초등부터는 없음)
-  function courseGuides(p) {
-    const ids = p.age === 'expect' || p.age === 'baby' ? ['q-safe-carseat', 'q-safe-carrier'] : p.age === 'kid' ? ['q-safe-carseat', 'q-safe-stroller'] : [];
-    return ids.map(qaOf).filter(Boolean);
-  }
   async function renderCourse(id) {
     setTab('courses');
     const lockIt = () => { app.classList.remove('notab', 'composing'); bar(brandBar()); renderCMJoin(); };
@@ -3117,7 +3112,7 @@
         + (s.stay || s.tip ? '<p>' + [stayText(s.stay), esc(s.tip)].filter(Boolean).join(' · ') + '</p>' : '') + stopLinks(s, c) + '</div></li>').join('') + '</ol>'
       + (total ? '<p class="cnote">머문 시간 합계 ' + stayText(total) + ' · 이동 시간은 빠짐</p>' : '')
       + '</article>'
-      + (courseGuides(p).length ? '<div class="sec"><h2>이 코스 갈 때 볼 질문</h2></div><div class="glist" style="margin-top:0">' + courseGuides(p).map(qaRow).join('') + '</div>' : '')
+      // '이 코스 갈 때 볼 질문'은 12-03 운영자 "그냥 이 코스탭에서는 빼"(나이로만 골라 코스와 안 맞았음)
       + '<div class="sec"><h2>댓글 <span id="cmtN">' + r.comments.length + '</span></h2><small class="note">아빠들의 한마디</small></div>'
       + '<div class="cmts" id="cmts">' + (r.comments.length ? r.comments.map(cmtItem).join('') : empty('아직 댓글 없음', '다녀왔거나 궁금한 점 남기기')) + '</div>'
       + '<div class="about qnote">문 여는 시간 · 요금 · 쉬는 날은 가기 전에 지도 앱에서 확인.<br><b>전화번호 · 집 주소 · 날짜 · 아이 이름은 적지 않기.</b> 욕설 · 광고는 올리기 불가.</div>'
