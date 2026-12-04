@@ -3297,7 +3297,9 @@
         b.disabled = true; b.textContent = '찾는 중…';
         if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
         try {
-          const r = await api('placeSearch', q);
+          let r = await api('placeSearch', q);
+          // 12-04: 시도 '충북' + 이름 '서울 박물관' → '충북 서울 박물관'은 0곳. 앞에 붙인 지역으로 없으면 장소 이름만으로 다시 찾는다
+          if (!r.places.length && q !== s.name.trim()) r = await api('placeSearch', s.name.trim());
           out.hidden = false;
           out.innerHTML = r.places.length ? r.places.map(p => '<button type="button" class="spick" data-link="' + esc(p.link) + '"><b>' + esc(p.name) + '</b><small>' + esc([p.addr, p.cat].filter(Boolean).join(' · ')) + '</small></button>').join('')
             : '<p class="cnote">찾은 곳 없음. 이름을 바꿔 다시 찾거나 이름만 적기</p>';
