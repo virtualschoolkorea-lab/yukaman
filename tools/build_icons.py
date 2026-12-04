@@ -52,11 +52,13 @@ def main():
         word = P['wordmark'].replace('<svg ', '<svg height="150" ', 1)
         og = ('<!doctype html><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700&display=swap" rel="stylesheet">'
               '<body style="margin:0;width:1200px;height:630px;overflow:hidden;background:%s;--bg:%s;color:%s;font-family:\'Noto Sans KR\',\'Malgun Gothic\',sans-serif;display:flex;align-items:center;gap:72px;padding:0 96px;box-sizing:border-box">'
-              '<div style="flex:none;width:300px;height:300px">%s</div><div>%s'
+              '<div style="flex:none;width:300px;height:300px">%s</div><div>'
               # 12-02 코스 지도판: 앱 바 문구와 같게(운영자 "'아빠랑 나들이 코스 지도'로 변경"). 옛 문구는 '육아하는 아빠들의 동네 / 육아휴직 급여 바로 계산 · 제도 안내 · 아빠끼리 솔직하게'
               # 12-04 운영자 "썸내일도 좀 개선해줘" → 앱 부제와 지금 탭에 맞춤. 바꾸면 index.html og:image의 ?v=도 올린다(카톡 등이 옛 그림을 붙잡고 있음)
               # 같은 날 운영자 "주말코스~ 아빠단~ 이건 로고에서는 삭제" → 한 줄만
-              '<p style="margin:30px 0 0;font-size:46px;font-weight:700;letter-spacing:-.02em">오직 아빠들만을 위한 공간</p></div></body>') % (BG, BG, INK, svg_sized(P['tile'], 300), word)
+              # 같은 날 운영자 "근데 육아맨이 중복이잖아" → 글자 로고를 빼고 타일 로고 옆에 문구만 크게, 노란 띠는 문구 밑에
+              '<p style="margin:0;font-size:80px;font-weight:700;line-height:1.25;letter-spacing:-.03em">오직 아빠들만을<br>위한 공간</p>'
+              '<div style="margin-top:26px;width:300px;height:22px;background:#FFC414"></div></div></body>') % (BG, BG, INK, svg_sized(P['tile'], 300))
         shoot(exe, og, 1200, 630, os.path.join(OUT, 'og.png'), False, tmp)
         print(('공유 그림' if only_og else '아이콘 5장') + ' →', OUT)
     finally:
