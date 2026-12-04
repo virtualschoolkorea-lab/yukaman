@@ -3544,7 +3544,7 @@
         + nv('community', '#/community', '커뮤니티') + (at.top === 'community' ? '<div class="subs">' + [{ key: '', name: '전체', e: '🏠' }].concat(CATS).map(c => '<a class="sv' + (at.sub === (c.key || 'all') ? ' on' : '') + '" href="#/community' + (c.key ? '/' + c.key : '') + '"><span class="e">' + c.e + '</span>' + esc(c.name) + '</a>').join('') + '</div>' : '')
         + nv('me', '#/me', 'MY', '<i class="dot" id="sideDot" aria-label="새 댓글"' + (meDotOn ? '' : ' hidden') + '></i>')
         + '<div class="fill"></div>'
-        + (canWrite() ? (at.top === 'community' ? '<a class="wbtn" href="#/write">' + ($('#fab svg') ? $('#fab svg').outerHTML : '') + '글쓰기</a>' : '<a class="wbtn" href="#/cwrite">' + ($('#fab svg') ? $('#fab svg').outerHTML : '') + '코스 올리기</a>') + '<a class="meb" href="#/me">' + who(me.nick, me.role === 'admin' ? 'admin' : 'dad', lv) + '</a>'
+        + (canWrite() ? '<a class="wbtn" href="#/cwrite">' + ($('#fab svg') ? $('#fab svg').outerHTML : '') + '코스 올리기</a><a class="wbtn wline" href="#/write">' + ($('#fab svg') ? $('#fab svg').outerHTML : '') + '글쓰기</a>' + '<a class="meb" href="#/me">' + who(me.nick, me.role === 'admin' ? 'admin' : 'dad', lv) + '</a>'
           : '<a class="wbtn" href="#/me">' + (me ? '인증하기' : '시작하기') + '</a>');
       if (focusedC) { const el = sideEl.querySelector('a[href="' + focusedC + '"]'); if (el) el.focus(); }
       return;

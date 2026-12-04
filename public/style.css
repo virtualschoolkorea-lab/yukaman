@@ -751,6 +751,8 @@ a.btn { text-align: center; }
   .side .fill { flex: 1; min-height: 12px; }
   .wbtn { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; border-radius: 15px; background: var(--pri); color: #fff; font-size: 16px; font-weight: 800; }
   [data-theme=dark] .wbtn { background: #2F6FE0; }
+  .wbtn.wline { margin-top: 8px; min-height: 44px; background: var(--card); color: var(--pri); border: 1.5px solid var(--pri); }
+  [data-theme=dark] .wbtn.wline { background: transparent; color: #9DBBFF; border-color: #6E95E8; }
   .wbtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .meb { flex: none; display: flex; align-items: center; min-height: 46px; margin-top: 6px; padding: 0 6px; font-size: 13.5px; font-weight: 700; color: var(--sub); }
   .meb .rk { width: 24px; height: 24px; }
@@ -1168,7 +1170,7 @@ a.btn { text-align: center; }
 
 /* 다크 모드 가독성(12-02 운영자 "다크모드에서 가독성이 좀 떨어지는거 같아"): 파란 글자를 밝게, 흐린 글자 한 단계 밝게, 흰 글자 단추는 진한 파랑 그대로 */
 [data-theme=dark] { --pri: #7EAAFF; --sub: #C3CAD6; --mute: #AAB3C2; --line: #364056; }
-[data-theme=dark] .mybtn.on, [data-theme=dark] .wbtn { background: #2F6FE0; color: #fff; }
+[data-theme=dark] .mybtn.on, [data-theme=dark] .wbtn:not(.wline) { background: #2F6FE0; color: #fff; }
 [data-theme=dark] .mk.kakao { background: #FEE500; color: #191600; }
 [data-theme=dark] .mk.naver { background: #02773A; color: #fff; }
 [data-theme=dark] .chip.on .cn { color: #3A4458; }
