@@ -2905,7 +2905,7 @@
   function renderCMJoin(home) {
     fab.hidden = true;
     const blocked = me && me.blocked;
-    view.innerHTML = '<section class="pad">' + pageHead('👋', '아빠 코스 지도', '아이랑 다녀온 곳, 코스로 나눠요')
+    view.innerHTML = '<section class="pad">' + pageHead('👋', '어서오세요, 아빠님', '오직 아빠들만을 위한 공간')     // 12-04 옛 이름 '아빠 코스 지도' 뺌(로그인한 홈 머리 '(별명)님, 어서오세요'와 맞춤)
       + (mode === 'local' ? mockBadge() : '')
       + (home ? '<div id="hNotice">' + noticeHtml(noticeCache) + '</div>' : '')     // 홈 공지는 가입 전 홈에도(12-03)
       + '<div class="lockbox cjoin" id="lockBox"><div class="lk">🗺️</div><h2>' + (blocked ? '이용이 제한된 계정' : '가입한 아빠만 보고 올리기 가능') + '</h2>'
