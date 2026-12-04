@@ -2508,7 +2508,7 @@
     $('#revIn').addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); run(); } });
     setTimeout(() => { const n = $('#revIn'); if (n) n.focus(); }, 60);
   }
-  // 닉네임은 세 칸을 합쳐 만든다(11-05 운영자 "닉네임에 별명/거주지/자녀연생 끝2자리 입력"). 예: 든든이/청주/24
+  // 닉네임은 세 칸을 합쳐 만든다(11-05 운영자 "닉네임에 별명/거주지/자녀연생 끝2자리 입력"). 예: 든든이/수원/24
   const nickNow = () => ($('#nName').value.trim() || '별명') + '/' + ($('#nPlace').value.trim() || '거주지') + '/' + ($('#nYear').value.trim() || '00');
   function openSheet(after, kind) {
     if (socialOn() && kind !== 'rename' && kind !== 'social') { openLoginSheet(after); return; }
@@ -2518,7 +2518,7 @@
       + '<p>' + (rename ? '일주일에 한 번 바꾸기 가능. 지난 글의 이름도 함께 바뀜.' : fromSocial ? '글에 이 이름으로 표시.' : '이메일이나 서류는 받지 않음.') + '</p>'
       + '<span class="lbl">닉네임</span><div class="nick3">'
       + '<label>별명<input class="inp" id="nName" maxlength="8" placeholder="든든이" autocomplete="off" enterkeyhint="next" value="' + esc(P.name) + '"></label>'
-      + '<label>거주지(시/군)<input class="inp" id="nPlace" maxlength="6" placeholder="청주" autocomplete="off" enterkeyhint="next" value="' + esc(P.place) + '"></label>'
+      + '<label>거주지(시/군)<input class="inp" id="nPlace" maxlength="6" placeholder="수원" autocomplete="off" enterkeyhint="next" value="' + esc(P.place) + '"></label>'
       + '<label>자녀 출생연도 <span class="nw">(막내 기준)</span><input class="inp" id="nYear" maxlength="2" inputmode="numeric" placeholder="24" autocomplete="off" enterkeyhint="done" value="' + esc(P.year) + '"></label></div>'
       + '<div class="nickshow" id="nickShow"></div>'
       + (rename ? '' : (fromSocial ? (pendingInvite ? '<input type="hidden" id="invite" value="' + esc(pendingInvite) + '">' : '') : '<label class="lbl" for="invite">초대 코드 (있으면)</label><input class="inp code" id="invite" maxlength="12" placeholder="없으면 비워 두기" autocomplete="off" autocapitalize="characters" value="' + esc(pendingInvite) + '">')
@@ -2542,7 +2542,7 @@
     const say = m => { err.hidden = false; err.textContent = m; };
     const name = nameEl.value.trim(), place = $('#nPlace').value.trim(), year = $('#nYear').value.trim();
     if (!/^[가-힣A-Za-z0-9]{2,8}$/.test(name)) return say('별명은 띄어쓰기 없이 2~8자로 적기');
-    if (!/^[가-힣]{2,6}$/.test(place)) return say('거주지는 한글 2~6자로 적기(예: 청주)');
+    if (!/^[가-힣]{2,6}$/.test(place)) return say('거주지는 한글 2~6자로 적기(예: 수원)');
     if (!/^\d{2}$/.test(year)) return say('자녀 출생연도 끝 2자리를 숫자로 적기(예: 24)');
     const nick = name + '/' + place + '/' + year;
     const bad = checkNick(nick, rename && me && me.role === 'admin'); if (bad) return say(MSG[bad]);
@@ -2960,7 +2960,7 @@
   async function renderCMHome() {
     setTab('home'); bar(brandBar());
     if (!canRead()) { renderCMJoin(true); return; }
-    // 12-04 운영자 "홈화면에 있을때 코스올리기 버튼은 삭제" → 홈에서는 떠 있는 단추를 띄우지 않음(PC 왼쪽 아래도 홈에서는 글쓰기만)
+    fab.hidden = false;     // 12-04 숨겼다가 같은 날 운영자 "홈화면 우측 하단 '+코스' 버튼 다시 넣어줘"
     // 12-02 운영자 "'지역 바꾸기' 버튼 삭제하고 여기서 지역을 고정시킨다는 개념을 그냥 빼줘" → 홈은 늘 전국
     const seq = renderSeq, sido = '', age = currentAge();
     view.innerHTML = '<section class="pad">' + (mode === 'local' ? mockBadge() : '')
@@ -3545,7 +3545,7 @@
         + nv('community', '#/community', '커뮤니티') + (at.top === 'community' ? '<div class="subs">' + [{ key: '', name: '전체', e: '🏠' }].concat(CATS).map(c => '<a class="sv' + (at.sub === (c.key || 'all') ? ' on' : '') + '" href="#/community' + (c.key ? '/' + c.key : '') + '"><span class="e">' + c.e + '</span>' + esc(c.name) + '</a>').join('') + '</div>' : '')
         + nv('me', '#/me', 'MY', '<i class="dot" id="sideDot" aria-label="새 댓글"' + (meDotOn ? '' : ' hidden') + '></i>')
         + '<div class="fill"></div>'
-        + (canWrite() ? (at.top === 'home' ? '' : '<a class="wbtn" href="#/cwrite">' + ($('#fab svg') ? $('#fab svg').outerHTML : '') + '코스 올리기</a>') + '<a class="wbtn wline' + (at.top === 'home' ? ' wone' : '') + '" href="#/write">' + ($('#fab svg') ? $('#fab svg').outerHTML : '') + '글쓰기</a>' + '<a class="meb" href="#/me">' + who(me.nick, me.role === 'admin' ? 'admin' : 'dad', lv) + '</a>'
+        + (canWrite() ? '<a class="wbtn" href="#/cwrite">' + ($('#fab svg') ? $('#fab svg').outerHTML : '') + '코스 올리기</a><a class="wbtn wline" href="#/write">' + ($('#fab svg') ? $('#fab svg').outerHTML : '') + '글쓰기</a>' + '<a class="meb" href="#/me">' + who(me.nick, me.role === 'admin' ? 'admin' : 'dad', lv) + '</a>'
           : '<a class="wbtn" href="#/me">' + (me ? '인증하기' : '시작하기') + '</a>');
       if (focusedC) { const el = sideEl.querySelector('a[href="' + focusedC + '"]'); if (el) el.focus(); }
       return;
