@@ -58,7 +58,7 @@ def main():
               # 같은 날 운영자 "주말코스~ 아빠단~ 이건 로고에서는 삭제" → 한 줄만
               # 같은 날 운영자 "근데 육아맨이 중복이잖아" → 글자 로고를 빼고 타일 로고 옆에 문구만 크게, 노란 띠는 문구 밑에
               # 이어서 운영자가 보낸 그림대로 "'육아맨'이 가운데정렬하게" → 타일 로고도 빼고 글자 로고(노란 띠 포함)와 문구 한 줄을 가운데로
-              '<p style="margin:44px 0 0;font-size:52px;font-weight:700;letter-spacing:-.02em">오직 아빠들만을 위한 공간</p></body>') % (BG, BG, INK, word)
+              '<p style="margin:14px 0 0;font-size:52px;font-weight:700;letter-spacing:-.02em">오직 아빠들만을 위한 공간</p></body>') % (BG, BG, INK, word)
         shoot(exe, og, 1200, 630, os.path.join(OUT, 'og.png'), False, tmp)
         print(('공유 그림' if only_og else '아이콘 5장') + ' →', OUT)
     finally:
