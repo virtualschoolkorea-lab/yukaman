@@ -67,7 +67,8 @@ try {
   await bad({ tags: ['rain', 'indoor', 'free', 'food', 'water'] }, 'c_tags', '태그 다섯');
   await bad({ tags: ['beer'] }, 'c_tags', '없는 태그');
   await bad({ when: 'night' }, 'bad_json', '없는 때');
-  await bad({ stops: [stop('하나만')] }, 'c_stops', '장소 하나');
+  await bad({ stops: [] }, 'c_stops', '장소 없음');
+  await bad({ tags: ['etc', 'nope'] }, 'c_tags', '없는 태그');
   await bad({ stops: [1, 2, 3, 4, 5, 6].map(i => stop('장소' + i)) }, 'c_stops', '장소 여섯');
   let e = await bad({ stops: [stop('첫째'), stop('')] }, 'c_name', '둘째 장소 이름 빈칸');
   ok(e.at === 1, '걸린 장소 번호(0부터)');

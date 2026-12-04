@@ -49,7 +49,7 @@
 // 코스 지도판(2026-12-02 운영자 "이렇게 한번 로컬에서 만들어봐"): 코스는 posts의 cat = 'course' 글 + course 칸(JSON). 읽기도 쓰기도 가입한 아빠만(질문게시판과 같다). 사진 · 앞날 날짜 없음
 //  GET    /api/courses?sido=&age=&tag=&q=&before=&limit=&sort=  코스 목록(최신순). sort=fav면 즐겨찾기 많은 순(1번 이상 받은 것만, next 없음)
 //  GET    /api/courses/regions                 시도마다 코스 수(지도 칸)
-//  POST   /api/courses {title, body, sido, area, age, when, tags, stops:[{name, link, stay, tip}]}  코스 올리기(장소 2~5곳, 지도 링크는 카카오맵 · 네이버지도만, 개인정보가 보이면 private 400, 하루 5개). gained = 이번에 오른 점수
+//  POST   /api/courses {title, body, sido, area, age, when, tags, stops:[{name, link, stay, tip}]}  코스 올리기(장소 1~5곳 — 12-04부터 1곳도, tip = 화면의 '할 만한 것 / 꿀팁', 지도 링크는 카카오맵 · 네이버지도만, 개인정보가 보이면 private 400, 하루 5개). gained = 이번에 오른 점수
 //  PUT    /api/courses/<id> {올리기와 같은 칸}  코스 고치기(글쓴이만, 올린 날 · 점수는 그대로)
 //  GET    /api/places?q=                       장소 찾기(카카오 로컬 키워드 검색, 가입한 아빠만, 5곳: name · addr · cat · link). 열쇠 KAKAO_LOCAL_KEY가 없으면 place_off 503
 //  GET    /api/posts/<id>                      코스도 이것으로 읽는다(course · favs · faved가 붙는다). 지우기 · 댓글 · 신고 · 차단도 질문과 같은 주소
@@ -68,10 +68,10 @@ const AGES = ['expect', 'baby', 'kid', 'low', 'high', 'teen'];   // 아이 나�
 const STAGES = ['raising', 'expecting'];
 // 코스(12-02). public/app.js SIDOS · C_TAGS · C_STAYS · C_WHEN과 같게
 const SIDOS = ['seoul', 'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong', 'gyeonggi', 'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam', 'jeju'];
-const C_TAGS = ['indoor', 'outdoor', 'rain', 'free', 'stroller', 'food', 'water', 'animal', 'learn', 'nature'];
+const C_TAGS = ['indoor', 'outdoor', 'rain', 'free', 'stroller', 'food', 'water', 'animal', 'learn', 'nature', 'etc'];
 const C_STAYS = [30, 60, 90, 120, 180, 240];          // 머문 시간(분). 앞날 날짜 대신 순서와 머문 시간만 적는다
 const C_WHEN = ['', 'am', 'pm', 'day'];               // 오전 · 오후 · 하루
-const C_LIM = { title: [2, 40], area: [1, 10], note: [0, 300], stops: [2, 5], name: [1, 30], tip: [0, 80], tags: 4 };
+const C_LIM = { title: [2, 40], area: [1, 10], note: [0, 300], stops: [1, 5], name: [1, 30], tip: [0, 80], tags: 4 };
 const FAV_KINDS = ['course', 'guide', 'dad'];
 const LIM = { title: [2, 60], body: [1, 3000], comment: [1, 1000], answer: [20, 500], ask: [5, 300], qa: [2, 1000], list: 20, listMax: 50, notice: [2, 40], noticeBody: 1000, noticeHome: 3 };
 const RATE = {                                        // [횟수, 기간 ms]

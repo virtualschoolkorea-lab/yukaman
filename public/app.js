@@ -59,7 +59,7 @@
     // 코스(12-02). 서버 createCourse의 오류 이름과 같게
     private: '개인정보로 보이는 말이 있음. 지우고 다시 올리기', age: '아이 나이 다시 고르기',
     c_title: '코스 이름은 2~40자로 적기', c_note: '한마디는 300자까지', c_sido: '시도 고르기', c_area: '동네 이름은 한글로 10자까지(예: 수원)', c_tags: '태그는 4개까지',
-    c_stops: '장소는 2~5곳', c_name: '장소 이름은 1~30자로 적기', c_link: '지도 링크는 카카오맵 · 네이버지도만', place_off: '장소 찾기 준비 중. 이름만 적어도 됨', place_bad: '장소 찾기 실패. 잠시 뒤 다시', place_short: '장소 이름을 두 글자 이상', c_stay: '머문 시간 다시 고르기', c_tip: '한 줄 팁은 80자까지'
+    c_stops: '장소는 1~5곳', c_name: '장소 이름은 1~30자로 적기', c_link: '지도 링크는 카카오맵 · 네이버지도만', place_off: '장소 찾기 준비 중. 이름만 적어도 됨', place_bad: '장소 찾기 실패. 잠시 뒤 다시', place_short: '장소 이름을 두 글자 이상', c_stay: '머문 시간 다시 고르기', c_tip: '할 만한 것 / 꿀팁은 80자까지'
   };
   if (CM) Object.assign(MSG, {
     verify: '코스는 가입한 아빠만 보고 올리기 가능', not_found: '코스를 찾을 수 없음(지워졌을 수 있음)', comment_len: '댓글은 1~1000자로 적기',
@@ -146,12 +146,12 @@
     ['chungbuk', '충북'], ['chungnam', '충남'], ['jeonbuk', '전북'], ['jeonnam', '전남'], ['gyeongbuk', '경북'], ['gyeongnam', '경남'], ['jeju', '제주']];
   const SIDO = {}; SIDO_LIST.forEach(x => { SIDO[x[0]] = x[1]; });
   const C_TAGS = [{ key: 'indoor', name: '실내', e: '🏠' }, { key: 'outdoor', name: '야외', e: '🌳' }, { key: 'rain', name: '비 와도 OK', e: '☔' }, { key: 'free', name: '무료', e: '🆓' }, { key: 'stroller', name: '유아차 OK', e: '👶' },
-    { key: 'food', name: '먹을 곳', e: '🍜' }, { key: 'water', name: '물놀이', e: '💦' }, { key: 'animal', name: '동물', e: '🐰' }, { key: 'learn', name: '배움', e: '🔬' }, { key: 'nature', name: '자연', e: '🍂' }];
+    { key: 'food', name: '먹을 곳', e: '🍜' }, { key: 'water', name: '물놀이', e: '💦' }, { key: 'animal', name: '동물', e: '🐰' }, { key: 'learn', name: '배움', e: '🔬' }, { key: 'nature', name: '자연', e: '🍂' }, { key: 'etc', name: '기타', e: '✨' }];
   const CTAG = {}; C_TAGS.forEach(t => { CTAG[t.key] = t; });
   const C_STAYS = [30, 60, 90, 120, 180, 240];
   const C_WHEN = [['', '안 정함'], ['am', '오전'], ['pm', '오후'], ['day', '하루']];
   const C_WHEN_N = { am: '오전', pm: '오후', day: '하루' };
-  const C_LIM = { title: [2, 40], area: [1, 10], note: [0, 300], stops: [2, 5], name: [1, 30], tip: [0, 80], tags: 4 };
+  const C_LIM = { title: [2, 40], area: [1, 10], note: [0, 300], stops: [1, 5], name: [1, 30], tip: [0, 80], tags: 4 };
   const stayText = m => (!m ? '' : m < 60 ? m + '분' : Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : ''));
   const courseTotal = c => (c && c.stops || []).reduce((s, x) => s + (+x.stay || 0), 0);
   // 개인정보 거르기와 지도 링크 꺼내기: server/private.js와 같게(화면은 미리 알려 주는 것이고, 막는 것은 서버)
@@ -3210,10 +3210,10 @@
     });
   }
 
-  // 코스 올리기(12-02 시안 화면 5): 이름 · 어디 · 나이 · 언제 · 태그 · 장소 2~5곳(이름 · 지도 링크 · 머문 시간 · 한 줄 팁) · 한마디. 쓰던 것은 이 기기에 남긴다(cdraft)
+  // 코스 올리기(12-02 시안 화면 5, 12-04 운영자 고침): 이름 · 어디 · 나이 · 언제 · 태그(기타 포함) · 장소 1~5곳(이름 · 지도 링크 · 예상 소요시간 · 할 만한 것 / 꿀팁 — 저장 칸 이름은 tip 그대로) · 한마디. 쓰던 것은 이 기기에 남긴다(cdraft)
   const blankStop = () => ({ name: '', link: '', stay: 0, tip: '' });
   function cDraft() {
-    const base = { title: '', sido: cState.sido || '', area: '', age: AGE[currentAge()] ? currentAge() : '', when: '', tags: [], stops: [blankStop(), blankStop()], body: '' };
+    const base = { title: '', sido: cState.sido || '', area: '', age: AGE[currentAge()] ? currentAge() : '', when: '', tags: [], stops: [blankStop()], body: '' };
     const d = Object.assign(base, store.get('cdraft', {}) || {});
     if (!Array.isArray(d.tags)) d.tags = [];
     d.stops = (Array.isArray(d.stops) ? d.stops : []).slice(0, C_LIM.stops[1]).map(s => Object.assign(blankStop(), s));
@@ -3247,8 +3247,8 @@
     const stopBox = (s, i) => '<div class="stopbox" data-i="' + i + '"><div class="sh"><span class="dot">' + (i + 1) + '</span><input class="inp sname" maxlength="30" placeholder="장소 이름 (예: 어린이박물관)" aria-label="' + (i + 1) + '번째 장소 이름" autocomplete="off" value="' + esc(s.name) + '"><button type="button" class="sfind" aria-label="' + (i + 1) + '번째 장소 카카오맵에서 찾기">🔍 찾기</button>'
       + (d.stops.length > C_LIM.stops[0] ? '<button type="button" class="sdel" aria-label="' + (i + 1) + '번째 장소 빼기">✕</button>' : '') + '</div>'
       + '<small class="shint">' + linkHint(s) + '</small><div class="sfound" hidden></div>'
-      + '<div class="catpick sstay" role="group" aria-label="' + (i + 1) + '번째 장소 머문 시간">' + C_STAYS.map(m => '<button type="button" class="chip' + (s.stay === m ? ' on' : '') + '" data-m="' + m + '">' + stayText(m) + '</button>').join('') + '</div>'
-      + '<input class="inp stip" maxlength="80" placeholder="한 줄 팁 (예: 10시 문 열 때 가면 한산)" aria-label="' + (i + 1) + '번째 장소 한 줄 팁" autocomplete="off" value="' + esc(s.tip) + '">'
+      + '<div class="stayrow"><span class="stl">예상 소요시간</span><div class="catpick sstay" role="group" aria-label="' + (i + 1) + '번째 장소 예상 소요시간">' + C_STAYS.map(m => '<button type="button" class="chip' + (s.stay === m ? ' on' : '') + '" data-m="' + m + '">' + stayText(m) + '</button>').join('') + '</div></div>'
+      + '<span class="stl">할 만한 것 / 꿀팁</span><textarea class="inp stip" rows="2" maxlength="80" placeholder="예: 2층 물놀이 체험관부터. 10시 문 열 때 가면 한산" aria-label="' + (i + 1) + '번째 장소 할 만한 것 / 꿀팁" autocomplete="off">' + esc(s.tip) + '</textarea>'
       + '<div class="cerr" hidden></div></div>';
     view.innerHTML = '<form class="pad cform" id="cform" novalidate>'
       + (mode === 'local' ? mockBadge() : '')
@@ -3258,7 +3258,7 @@
       + '<span class="lbl">아이 나이 <small class="opt">고르면 같은 나이 아빠가 찾기 쉬움</small></span>' + pick('cAgeW', AGES.map(a => [a.key, esc(a.name)]), v => v === d.age)
       + '<span class="lbl">언제 <small class="opt">날짜 대신</small></span>' + pick('cWhenW', C_WHEN.filter(w => w[0]), v => v === d.when)
       + '<span class="lbl">어떤 코스 <small class="opt">4개까지</small></span>' + pick('cTagW', C_TAGS.map(t => [t.key, t.e + ' ' + esc(t.name)]), v => d.tags.indexOf(v) >= 0)
-      + '<span class="lbl">장소 <small class="opt">가는 순서대로 2~5곳</small></span><div id="cStops"></div>'
+      + '<span class="lbl">장소 <small class="opt">최소 1곳 ~ 최대 5곳</small></span><div id="cStops"></div>'
       + '<button type="button" class="btn line addstop" id="addStop">+ 장소 더하기 (최대 5곳)</button>'
       + '<label class="lbl" for="cNote">한마디 <small class="opt">생략가능</small></label><textarea class="inp" id="cNote" rows="3" maxlength="300" placeholder="주차 · 화장실 · 아이 반응 같은 것">' + esc(d.body) + '</textarea>'
       + '<div class="draft"><span>🗓️</span><span>날짜는 적지 않고 순서와 머문 시간만.</span></div>'
@@ -3383,6 +3383,7 @@
   function qaCard(x, open) {
     return '<details class="qa cqa" id="qa-' + esc(x.id) + '"' + (open ? ' open' : '') + '><summary><span class="qm">Q</span><b>' + esc(x.q) + '</b></summary><div class="qa-a"><span class="am">A</span><div class="qa-b">'
       + (x.g ? blocks(x.g.body, x.g) : x.a.map(p => '<p>' + esc(p) + '</p>').join(''))
+      + (x.go === '#/dads' ? '<a class="btn line small" href="#/dads" style="margin-top:8px">🤝 우리 동네 아빠단 ' + DADS.items.length + '곳 보기</a>' : '')
       + (x.law ? '<p class="qbase">2026년 11월 기준. 바뀔 수 있어 신청 전에 공식 안내 확인</p>' : '')
       + (x.links.length ? '<details class="qsrc"><summary>출처 ' + x.links.length + '</summary><ul>' + x.links.map(s => '<li><a href="' + esc(s.u) + '" target="_blank" rel="noopener">' + esc(s.t) + '</a></li>').join('') + '</ul></details>' : '')
       + '<div class="cacts">' + favBtn('guide', x.id, favHas('guide', x.id)) + '</div>'
@@ -3395,8 +3396,7 @@
     setTab('guide'); bar(brandBar());
     const all = qaAll(), tk = QA_T[cat] ? cat : '', n = k => all.filter(x => x.t === k).length;
     const sec = t => { const list = all.filter(x => x.t === t.k); return list.length ? '<div class="sec"><h2>' + t.e + ' ' + esc(t.n) + '</h2><span>' + list.length + '개</span></div><div class="qalist" style="margin-top:0">' + list.map(x => qaCard(x, x.id === open)).join('') + '</div>' : ''; };
-    view.innerHTML = '<section class="pad">' + pageHead('📚', '아빠 가이드', '아빠들이 자주 찾는 질문')
-      + dadBox()
+    view.innerHTML = '<section class="pad">' + pageHead('📚', '아빠 가이드', '아빠들이 자주 찾는 질문')     // 아빠단 배너(dadBox)는 12-04에 뺌 → 주제 '아빠단' 버튼과 질문으로
       + '<div class="chips qtopics" data-keep="qa"><a class="chip' + (!tk ? ' on' : '') + '" href="#/guide">전체<i class="cn">' + all.length + '</i></a>' + QA.topics.map(t => '<a class="chip' + (tk === t.k ? ' on' : '') + '" href="#/guide/' + t.k + '">' + t.e + ' ' + esc(t.n) + '<i class="cn">' + n(t.k) + '</i></a>').join('') + '</div>'
       + QA.topics.filter(t => !tk || t.k === tk).map(sec).join('')
       + notes(['육아맨 가이드 글에서 옮긴 일반 안내. 집과 회사마다 다를 수 있음', '법 · 제도 · 금액은 2026년 11월 기준. 신청 전에 고용24 · 정부24 같은 공식 안내 확인', '법률 · 의료 자문이 아님. 다툼은 1350이나 전문가, 아이 진료는 의사에게'])
@@ -3502,7 +3502,7 @@
     const n = r.name, links = ids => '<div class="rlinks">' + ids.map(qaOf).filter(Boolean).map(qaLink).join('') + '</div>';
     const out = '<section class="rbox"><h2>나들이 전 확인할 것</h2>' + links(['q-safe-carseat', 'q-safe-carrier', 'q-safe-stroller']) + '<a class="btn line small" href="#/guide">자주 찾는 질문 전체</a></section>';
     const dads = '<section class="rbox"><h2>아빠단 찾기</h2><p class="rnote">전국 ' + DADS.items.length + '곳 · 공공 · 민간 · 자발 모임</p><a class="btn line small" href="#/dads">아빠단 보기</a></section>';
-    const write = canWrite() ? '<section class="rbox"><h2>다녀온 곳 나누기</h2><p class="rnote">장소 2곳 이상, 지도 링크로.</p><a class="btn primary small" href="#/cwrite">코스 올리기</a></section>' : '';
+    const write = canWrite() ? '<section class="rbox"><h2>다녀온 곳 나누기</h2><p class="rnote">장소 1곳부터, 지도 링크로.</p><a class="btn primary small" href="#/cwrite">코스 올리기</a></section>' : '';
     if (n === 'me') return me ? '<div id="railMe"></div>' : out + dads;
     if (n === 'guide') return write;     // 가이드 화면에는 아빠단 칸과 질문이 이미 다 있다
     if (n === 'dads' || n === 'dad') return out;

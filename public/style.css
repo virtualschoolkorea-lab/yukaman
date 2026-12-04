@@ -1125,6 +1125,11 @@ a.btn { text-align: center; }
 .shint .bad, .cerr { color: #DC2626; }
 .stopbox .sstay { margin-top: 8px; gap: 6px; }
 .stopbox .sstay .chip { padding: 6px 10px; font-size: 13px; }
+.stopbox .stayrow { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; }
+.stopbox .stayrow .sstay { flex: 1; min-width: 0; margin-top: 0; }
+.stopbox .stl { display: block; flex: none; padding-top: 7px; font-size: 13px; font-weight: 800; color: var(--ink); }
+.stopbox > .stl { margin-top: 10px; padding-top: 0; }
+.stopbox .stip { resize: vertical; }
 .cerr { margin-top: 8px; font-size: 13px; font-weight: 700; }
 .btn.addstop { margin-top: 10px; border-style: dashed; }
 /* 가이드 안 아빠단 상자 */
