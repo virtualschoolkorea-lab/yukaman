@@ -54,8 +54,9 @@ def main():
               '<body style="margin:0;width:1200px;height:630px;overflow:hidden;background:%s;--bg:%s;color:%s;font-family:\'Noto Sans KR\',\'Malgun Gothic\',sans-serif;display:flex;align-items:center;gap:72px;padding:0 96px;box-sizing:border-box">'
               '<div style="flex:none;width:300px;height:300px">%s</div><div>%s'
               # 12-02 코스 지도판: 앱 바 문구와 같게(운영자 "'아빠랑 나들이 코스 지도'로 변경"). 옛 문구는 '육아하는 아빠들의 동네 / 육아휴직 급여 바로 계산 · 제도 안내 · 아빠끼리 솔직하게'
-              '<p style="margin:30px 0 0;font-size:42px;font-weight:700;letter-spacing:-.02em">아빠랑 나들이 코스 지도</p>'
-              '<p style="margin:12px 0 0;font-size:25px;font-weight:500;color:%s;white-space:nowrap">아이랑 다녀온 곳을 코스로 · 자주 찾는 질문 · 전국 아빠단</p></div></body>') % (BG, BG, INK, svg_sized(P['tile'], 300), word, SUB)
+              # 12-04 운영자 "썸내일도 좀 개선해줘" → 앱 부제와 지금 탭에 맞춤. 바꾸면 index.html og:image의 ?v=도 올린다(카톡 등이 옛 그림을 붙잡고 있음)
+              '<p style="margin:30px 0 0;font-size:46px;font-weight:700;letter-spacing:-.02em">오직 아빠들만을 위한 공간</p>'
+              '<p style="margin:14px 0 0;font-size:26px;font-weight:500;color:%s;white-space:nowrap">주말코스 · 아빠 커뮤니티 · 자주 찾는 질문 · 아빠단</p></div></body>') % (BG, BG, INK, svg_sized(P['tile'], 300), word, SUB)
         shoot(exe, og, 1200, 630, os.path.join(OUT, 'og.png'), False, tmp)
         print(('공유 그림' if only_og else '아이콘 5장') + ' →', OUT)
     finally:
