@@ -49,7 +49,7 @@ def main():
         if not only_og:
             shoot(exe, shell % (180, 180, '#14213D', svg_sized(P['square'], 180)), 180, 180, os.path.join(OUT, 'apple-touch-icon.png'), False, tmp)
             shoot(exe, shell % (512, 512, '#14213D', svg_sized(P['maskable'], 512)), 512, 512, os.path.join(OUT, 'maskable-512.png'), False, tmp)
-        word = P['wordmark'].replace('<svg ', '<svg height="200" ', 1)
+        word = P['wordmark'].replace('<svg ', '<svg height="240" ', 1)
         og = ('<!doctype html><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700&display=swap" rel="stylesheet">'
               '<body style="margin:0;width:1200px;height:630px;overflow:hidden;background:%s;--bg:%s;color:%s;font-family:\'Noto Sans KR\',\'Malgun Gothic\',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;box-sizing:border-box">'
               '<div>%s</div>'
