@@ -2908,10 +2908,9 @@
     view.innerHTML = '<section class="pad">' + pageHead('👋', '어서오세요, 아빠님', '오직 아빠들만을 위한 공간')     // 12-04 옛 이름 '아빠 코스 지도' 뺌(로그인한 홈 머리 '(별명)님, 어서오세요'와 맞춤)
       + (mode === 'local' ? mockBadge() : '')
       + (home ? '<div id="hNotice">' + noticeHtml(noticeCache) + '</div>' : '')     // 홈 공지는 가입 전 홈에도(12-03)
-      + '<div class="lockbox cjoin" id="lockBox"><div class="lk">🗺️</div><h2>' + (blocked ? '이용이 제한된 계정' : '가입한 아빠만 보고 올리기 가능') + '</h2>'
-      + '<p>아빠들이 아이랑 다녀온 곳을 순서대로 이은 코스. 장소마다 카카오맵으로 바로 가기.</p>'
-      + (blocked ? '' : PROMISE + (socialOn() ? '<div id="lockCta">' + loginBtn('lockKakao', me ? LN() + ' 연결하기' : startWord()) + (CFG.NAVER_LOGIN ? GENDER_HINT : '') + '</div>'
-        : '<div id="lockCta"><button type="button" class="btn primary" id="lockGo">' + (me ? '아빠 인증하기' : '시작하기') + '</button></div>'))
+      // 12-04 운영자 "'가입한 아빠만 보고~' 이부분도 그냥 삭제하고 바로 로그인 유도" → 설명 줄을 빼고 로그인 단추를 맨 위에, 약속은 그 아래
+      + '<div class="lockbox cjoin" id="lockBox">' + (blocked ? '<h2>이용이 제한된 계정</h2>' : (socialOn() ? '<div id="lockCta">' + loginBtn('lockKakao', me ? LN() + ' 연결하기' : startWord()) + (CFG.NAVER_LOGIN ? GENDER_HINT : '') + '</div>'
+        : '<div id="lockCta"><button type="button" class="btn primary" id="lockGo">' + (me ? '아빠 인증하기' : '시작하기') + '</button></div>') + PROMISE)
       + '</div>'
       + '<div class="sec"><h2>가입 전에도 보기 가능</h2></div>'
       + '<div class="tiles center" style="margin-top:0">' + tile('📚', '아빠 가이드', '#/guide') + tile('🤝', '아빠단 찾기', '#/dads') + '</div></section>';
