@@ -3292,13 +3292,17 @@
       if (b.classList.contains('sfind') && box) {
         const s = d.stops[+box.dataset.i], q = [d.area || SIDO[d.sido] || '', s.name].join(' ').trim(), out = box.querySelector('.sfound');
         if (s.name.trim().length < 2) { toast(MSG.place_short); return; }
-        b.disabled = true;
+        // 12-04 운영자 "장소검색 기능안됨 · 누르면 아무반응없음": 결과가 칸 아래 화면 밖에 그려져 안 보였다 → 찾는 동안 '찾는 중', 결과는 화면 안으로 내려 보여 줌
+        const bw = b.textContent;
+        b.disabled = true; b.textContent = '찾는 중…';
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
         try {
           const r = await api('placeSearch', q);
           out.hidden = false;
           out.innerHTML = r.places.length ? r.places.map(p => '<button type="button" class="spick" data-link="' + esc(p.link) + '"><b>' + esc(p.name) + '</b><small>' + esc([p.addr, p.cat].filter(Boolean).join(' · ')) + '</small></button>').join('')
             : '<p class="cnote">찾은 곳 없음. 이름을 바꿔 다시 찾거나 이름만 적기</p>';
-        } catch (e) { toast(MSG[e.code] || MSG.place_bad, 'err'); } finally { b.disabled = false; }
+          setTimeout(() => { try { out.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { out.scrollIntoView(false); } }, 250);     // 자판이 닫히며 화면 높이가 바뀐 뒤에
+        } catch (e) { toast(MSG[e.code] || MSG.place_bad, 'err'); } finally { b.disabled = false; b.textContent = bw; }
         return;
       }
       if (b.classList.contains('spick') && box) {
