@@ -752,6 +752,7 @@ a.btn { text-align: center; }
   .wbtn { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; border-radius: 15px; background: var(--pri); color: #fff; font-size: 16px; font-weight: 800; }
   [data-theme=dark] .wbtn { background: #2F6FE0; }
   .wbtn.wline { margin-top: 8px; min-height: 44px; background: var(--card); color: var(--pri); border: 1.5px solid var(--pri); }
+  .wbtn.wline.wone { margin-top: 0; }
   [data-theme=dark] .wbtn.wline { background: transparent; color: #9DBBFF; border-color: #6E95E8; }
   .wbtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .meb { flex: none; display: flex; align-items: center; min-height: 46px; margin-top: 6px; padding: 0 6px; font-size: 13.5px; font-weight: 700; color: var(--sub); }

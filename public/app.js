@@ -2959,7 +2959,7 @@
   async function renderCMHome() {
     setTab('home'); bar(brandBar());
     if (!canRead()) { renderCMJoin(true); return; }
-    fab.hidden = false;
+    // 12-04 운영자 "홈화면에 있을때 코스올리기 버튼은 삭제" → 홈에서는 떠 있는 단추를 띄우지 않음(PC 왼쪽 아래도 홈에서는 글쓰기만)
     // 12-02 운영자 "'지역 바꾸기' 버튼 삭제하고 여기서 지역을 고정시킨다는 개념을 그냥 빼줘" → 홈은 늘 전국
     const seq = renderSeq, sido = '', age = currentAge();
     view.innerHTML = '<section class="pad">' + (mode === 'local' ? mockBadge() : '')
@@ -3544,7 +3544,7 @@
         + nv('community', '#/community', '커뮤니티') + (at.top === 'community' ? '<div class="subs">' + [{ key: '', name: '전체', e: '🏠' }].concat(CATS).map(c => '<a class="sv' + (at.sub === (c.key || 'all') ? ' on' : '') + '" href="#/community' + (c.key ? '/' + c.key : '') + '"><span class="e">' + c.e + '</span>' + esc(c.name) + '</a>').join('') + '</div>' : '')
         + nv('me', '#/me', 'MY', '<i class="dot" id="sideDot" aria-label="새 댓글"' + (meDotOn ? '' : ' hidden') + '></i>')
         + '<div class="fill"></div>'
-        + (canWrite() ? '<a class="wbtn" href="#/cwrite">' + ($('#fab svg') ? $('#fab svg').outerHTML : '') + '코스 올리기</a><a class="wbtn wline" href="#/write">' + ($('#fab svg') ? $('#fab svg').outerHTML : '') + '글쓰기</a>' + '<a class="meb" href="#/me">' + who(me.nick, me.role === 'admin' ? 'admin' : 'dad', lv) + '</a>'
+        + (canWrite() ? (at.top === 'home' ? '' : '<a class="wbtn" href="#/cwrite">' + ($('#fab svg') ? $('#fab svg').outerHTML : '') + '코스 올리기</a>') + '<a class="wbtn wline' + (at.top === 'home' ? ' wone' : '') + '" href="#/write">' + ($('#fab svg') ? $('#fab svg').outerHTML : '') + '글쓰기</a>' + '<a class="meb" href="#/me">' + who(me.nick, me.role === 'admin' ? 'admin' : 'dad', lv) + '</a>'
           : '<a class="wbtn" href="#/me">' + (me ? '인증하기' : '시작하기') + '</a>');
       if (focusedC) { const el = sideEl.querySelector('a[href="' + focusedC + '"]'); if (el) el.focus(); }
       return;
