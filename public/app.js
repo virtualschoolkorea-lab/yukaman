@@ -213,6 +213,8 @@
     const dark = pref === 'dark' || (pref === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', dark ? '#141A26' : '#FFFBF0');
+    // 12-04 운영자 "기기가 다크모드면 my탭에서 '밝게'해도 안되네?": 머리의 color-scheme 표시도 고른 밝기로 바꿔, 브라우저의 강제 어둡게가 덮지 못하게
+    const cs = document.querySelector('meta[name=color-scheme]'); if (cs) cs.setAttribute('content', dark ? 'dark' : 'only light');
   }
   applyTheme();
   if (window.matchMedia) { const q = matchMedia('(prefers-color-scheme: dark)'); if (q.addEventListener) q.addEventListener('change', applyTheme); }
