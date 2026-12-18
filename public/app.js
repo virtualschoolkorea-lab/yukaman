@@ -204,8 +204,10 @@
   (function () {
     const ft = document.getElementById('sitefoot'); if (!ft) return;
     // 코스 지도판(12-02 운영자 "하단 푸터 이건 다 삭제해도 되나?"): 파는 것이 없어 운영자 · 메일 · 사업자번호 줄은 빼고, 법으로 늘 보여야 하는 개인정보처리방침과 약관 링크만. 운영자와 연락처는 처리방침 안에 있다
-    if (window.YK_CONFIG && window.YK_CONFIG.COURSE_MAP) { ft.innerHTML = '<a href="terms.html">이용약관</a> · <a class="pp" href="privacy.html">개인정보처리방침</a>'; return; }
-    ft.innerHTML = '<span>운영 휴먼쌤 김수현</span> · <a href="mailto:humanteacher89@gmail.com">humanteacher89@gmail.com</a> · <a href="terms.html">이용약관</a> · <a class="pp" href="privacy.html">개인정보처리방침</a>';
+    // 12-18 휴먼쌤 "한글원샷, 부모백과, 육아맨 앱 하단도 전부다 휴먼쌤 스튜디오 로고 달아놓고 저작권표시해줘" — 맛보잡 꼬리처럼 정본 한줄 로고(흰 칸) · 저작권 한 줄
+    const studio = '<a class="hsw" href="https://human-teacher.com/studio/" target="_blank" rel="noopener" title="휴먼쌤 스튜디오"><img src="icons/hs-studio.svg" alt="휴먼쌤 스튜디오" width="565" height="131"></a><span class="cpr">© 2026 휴먼쌤 김수현. All rights reserved.</span>';
+    if (window.YK_CONFIG && window.YK_CONFIG.COURSE_MAP) { ft.innerHTML = '<a href="terms.html">이용약관</a> · <a class="pp" href="privacy.html">개인정보처리방침</a>' + studio; return; }
+    ft.innerHTML = '<span>운영 휴먼쌤 김수현</span> · <a href="mailto:humanteacher89@gmail.com">humanteacher89@gmail.com</a> · <a href="terms.html">이용약관</a> · <a class="pp" href="privacy.html">개인정보처리방침</a>' + studio;
   })();
   // 다크 모드: 저장값 auto(기기 따름) · light · dark. <html data-theme>로 CSS가 바뀐다(검수 25)
   function applyTheme() {
